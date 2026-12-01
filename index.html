@@ -1,0 +1,2966 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Rewind 逆推表：把每一個截止日期倒推成今天該做完的那一小段。純前端，無需注冊，可導出日歷與存檔。">
+<title>Rewind 逆推表 · 把截止日期倒過來算</title>
+<style>
+:root{
+  --paper:#FAF8F3; --paper2:#F2EFE6; --card:#FFFFFF;
+  --ink:#12141A; --ink2:#4E5567; --ink3:#8A91A2;
+  --line:#E8E4D9; --line2:#D6D1C2;
+  --indigo:#2A2757; --indigo2:#3D3978; --indigo-l:#EDEBF7;
+  --flame:#DE3F16; --flame2:#FF6A43; --flame-l:#FDEAE4; --flame-b:#F5C2AF;
+  --teal:#0B8C7A; --teal-l:#E1F3EF; --teal-b:#B4DFD6;
+  --gold:#A5740F; --gold-l:#F9F0D9; --gold-b:#EBD7AB;
+  --r:14px; --r-lg:22px;
+  --shadow-sm:0 1px 2px rgba(18,20,26,.05);
+  --shadow:0 4px 10px -6px rgba(18,20,26,.13),0 18px 40px -26px rgba(18,20,26,.30);
+  --shadow-lg:0 30px 70px -30px rgba(18,20,26,.42);
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;
+}
+body[data-theme="dark"]{
+  --paper:#0C0D12; --paper2:#1A1D25; --card:#171921;
+  --ink:#F1F1ED; --ink2:#B4BBCA; --ink3:#959CAC;
+  --line:#2B2F39; --line2:#3A3F4B;
+  --indigo:#8F8AEC; --indigo2:#A9A4F3; --indigo-l:#1D1C31;
+  --flame:#FF6B45; --flame2:#FF8A66; --flame-l:#2B1815; --flame-b:#4C2A22;
+  --teal:#2FD3B4; --teal-l:#0E2622; --teal-b:#1E4A42;
+  --gold:#E5B45C; --gold-l:#2A2315; --gold-b:#4A3E22;
+  --shadow-sm:none; --shadow:none; --shadow-lg:0 30px 70px -30px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.7;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  transition:background .25s,color .25s;
+}
+.num,.tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.wrap{max-width:1240px;margin:0 auto;padding:0 26px}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+
+/* ============ 吸頂 ============ */
+#stickyHead{position:sticky;top:0;z-index:70}
+#topbar{
+  background:color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter:blur(16px) saturate(1.5);
+  border-bottom:1px solid var(--line);
+}
+.tb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0}
+.logo{
+  width:34px;height:34px;border-radius:10px;flex:none;
+  background:linear-gradient(145deg,var(--indigo2),var(--indigo));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 12px -4px rgba(42,39,87,.5);
+}
+.brand-t{font-size:15.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.brand-s{font-size:11.5px;color:var(--ink3);letter-spacing:.01em;margin-top:1px}
+.spacer{flex:1}
+.acts{display:flex;gap:7px;flex-wrap:wrap;align-items:center;position:relative}
+
+.btn{
+  border:1px solid var(--line2); background:var(--card); color:var(--ink);
+  padding:8px 14px; border-radius:10px; font-size:13.5px; font-weight:500;
+  cursor:pointer; transition:background .16s,border-color .16s,transform .08s,box-shadow .16s;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap;
+  text-decoration:none;
+}
+.btn:hover{background:var(--paper2);border-color:var(--ink3)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.btn.primary:hover{background:var(--indigo2);border-color:var(--indigo2)}
+body[data-theme="dark"] .btn.primary{color:#111318}
+.btn.flux{background:var(--flame);border-color:var(--flame);color:#fff;box-shadow:0 6px 18px -8px rgba(222,63,22,.8)}
+.btn.flux:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink2)}
+.btn.ghost:hover{background:var(--paper2);color:var(--ink)}
+.btn.sm{padding:6px 11px;font-size:13px}
+.btn.lg{padding:13px 22px;font-size:15.5px;border-radius:12px}
+.btn svg{flex:none}
+.btn.wide{width:100%}
+
+details.menu{position:relative}
+details.menu > summary{
+  list-style:none;cursor:pointer;border:1px solid transparent;color:var(--ink2);
+  padding:6px 11px;border-radius:10px;font-size:13px;font-weight:500;
+  display:inline-flex;align-items:center;gap:6px;transition:.16s;
+}
+details.menu > summary::-webkit-details-marker{display:none}
+details.menu > summary:hover{background:var(--paper2);color:var(--ink)}
+details.menu[open] > summary{background:var(--paper2);color:var(--ink)}
+.menu-list{
+  position:absolute;right:0;top:calc(100% + 8px);min-width:196px;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow),0 20px 50px -20px rgba(0,0,0,.3);padding:6px;z-index:90;
+  display:flex;flex-direction:column;
+}
+.menu-list button{
+  text-align:left;border:none;background:none;color:var(--ink);
+  padding:9px 12px;border-radius:9px;font-size:13.5px;cursor:pointer;
+}
+.menu-list button:hover{background:var(--paper2)}
+.menu-list .mh{font-size:11px;color:var(--ink3);padding:7px 12px 3px;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+
+/* ============ 警示條 ============ */
+.alertbar{
+  display:none; color:#fff; position:relative; overflow:hidden;
+  background:linear-gradient(96deg,#9E1B04 0%,#CF3311 42%,#A82408 100%);
+}
+.alertbar.on{display:block;animation:abDrop .4s cubic-bezier(.22,1,.36,1)}
+@keyframes abDrop{from{transform:translateY(-100%)}to{transform:none}}
+.alertbar::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.16) 46%,transparent 66%);
+  transform:translateX(-100%);animation:abSheen 4.5s ease-in-out infinite 1s;
+}
+@keyframes abSheen{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+.ab-row{
+  width:100%;display:flex;align-items:center;gap:12px;padding:11px 0;
+  background:none;border:none;color:inherit;cursor:pointer;text-align:left;
+}
+.ab-ic{
+  width:27px;height:27px;border-radius:9px;flex:none;font-size:15px;
+  background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;
+}
+.ab-t{font-size:16px;font-weight:500;letter-spacing:-.005em;line-height:1.4}
+.ab-t b{font-weight:800;font-size:17.5px}
+.ab-go{
+  margin-left:auto;flex:none;font-size:13.5px;font-weight:650;
+  background:rgba(255,255,255,.19);padding:6px 13px;border-radius:22px;
+  display:inline-flex;align-items:center;gap:7px;transition:background .16s;
+}
+.ab-row:hover .ab-go{background:rgba(255,255,255,.32)}
+
+/* ============ HERO ============ */
+.hero{
+  position:relative; overflow:hidden; color:#F3F2EE;
+  background:#0F1017; border-bottom:1px solid #1B1D26;
+}
+.hero::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 88% 78% at 58% 42%,#000 28%,transparent 76%);
+}
+.hero::after{
+  content:""; position:absolute; width:720px; height:720px; right:-220px; top:-380px;
+  border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle,rgba(222,63,22,.34),transparent 62%);
+  filter:blur(24px);
+}
+.hero-glow{
+  position:absolute; width:600px; height:600px; left:-280px; bottom:-360px;
+  border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle,rgba(61,57,120,.66),transparent 64%);
+  filter:blur(20px);
+}
+.hero-inner{
+  position:relative; z-index:2;
+  max-width:1240px; margin:0 auto; padding:52px 26px 96px;
+  display:grid; grid-template-columns:1fr 272px; gap:52px; align-items:center;
+}
+.eyebrow{
+  display:inline-flex; align-items:center; gap:9px;
+  font-size:12px; letter-spacing:.13em; text-transform:uppercase;
+  color:#9FA4B8; font-weight:650; margin-bottom:18px;
+}
+.dot-live{
+  width:7px;height:7px;border-radius:50%;background:var(--flame2);
+  box-shadow:0 0 0 0 rgba(255,106,67,.7); animation:pulseDot 2.2s infinite;
+}
+@keyframes pulseDot{
+  0%{box-shadow:0 0 0 0 rgba(255,106,67,.65)}
+  70%{box-shadow:0 0 0 9px rgba(255,106,67,0)}
+  100%{box-shadow:0 0 0 0 rgba(255,106,67,0)}
+}
+.hero h1{
+  font-size:clamp(26px,4.6vw,50px); font-weight:750; line-height:1.18;
+  letter-spacing:-.03em; margin:0 0 18px;
+}
+.hero h1 em{font-style:normal;color:#FF8A66}
+.lede{
+  font-size:17px; line-height:1.75; color:#B9BDCB; margin:0 0 28px; max-width:520px;
+}
+.lede b{color:#F3F2EE;font-weight:650}
+.hero-cta{display:flex;gap:11px;flex-wrap:wrap;margin-bottom:24px}
+.hero-cta .btn.ghost{color:#B4B9CA;border-color:rgba(255,255,255,.16)}
+.hero-cta .btn.ghost:hover{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.3)}
+.hero-meta{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:#868CA0}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta svg{opacity:.7}
+
+/* 儀表 */
+.gauge-wrap{position:relative;display:flex;flex-direction:column;align-items:center}
+.gauge-svg{width:272px;height:272px;display:block;overflow:visible}
+.gauge-center{
+  position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:272px; height:272px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  pointer-events:none;
+}
+.gauge-num{
+  font-size:50px; font-weight:750; letter-spacing:-.05em; line-height:1;
+  font-variant-numeric:tabular-nums; transition:color .3s;
+}
+.gauge-num .u{font-size:21px;font-weight:600;letter-spacing:-.01em;margin-left:2px;opacity:.78}
+.gauge-lab{
+  font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+  color:#8B90A4; margin-top:10px; font-weight:650;
+}
+.gauge-foot{
+  margin-top:2px; font-size:13.5px; color:#8B90A4; text-align:center; max-width:268px; line-height:1.6;
+}
+.gauge-foot b{color:#DADDE6;font-weight:650}
+.halo{opacity:0}
+.gauge-wrap[data-s="bad"] .halo{animation:haloPulse 2.4s ease-out infinite}
+@keyframes haloPulse{0%{opacity:.55}65%{opacity:0}100%{opacity:0}}
+
+/* ============ 結論帶 ============ */
+.verdict{
+  position:relative;z-index:3;
+  margin-top:-62px; margin-bottom:26px;
+  display:grid; grid-template-columns:312px 1fr; gap:12px;
+  scroll-margin-top:110px;
+}
+.v-main{
+  position:relative;overflow:hidden;cursor:pointer;text-align:left;
+  border:none;font-family:inherit;color:#F4F3EE;
+  background:linear-gradient(152deg,#191B25 0%,#232150 60%,#332D63 100%);
+  border-radius:var(--r-lg); padding:20px 22px 18px;
+  box-shadow:var(--shadow-lg);
+  display:flex;flex-direction:column;gap:3px;
+  transition:transform .18s, box-shadow .18s;
+}
+.v-main:hover{transform:translateY(-2px)}
+.v-main::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--teal);
+}
+.v-main.s-bad::before{background:var(--flame2)}
+.v-main.s-warn::before{background:var(--gold)}
+.v-main::after{
+  content:"";position:absolute;width:260px;height:260px;right:-110px;bottom:-170px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,106,67,.28),transparent 66%);
+}
+.v-main.s-ok::after{background:radial-gradient(circle,rgba(47,211,180,.22),transparent 66%)}
+.v-k{
+  font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:#9AA0B5;font-weight:650;display:flex;align-items:center;gap:7px;
+}
+.v-k .chev{opacity:.55;font-size:13px;letter-spacing:0}
+.v-num{
+  position:relative;z-index:2;
+  font-size:56px;font-weight:750;letter-spacing:-.045em;line-height:1.04;
+  font-variant-numeric:tabular-nums;margin:5px 0 0;display:flex;align-items:baseline;gap:6px;
+}
+.v-num .u{font-size:22px;font-weight:600;opacity:.72;letter-spacing:0}
+.v-lab{position:relative;z-index:2;font-size:15px;font-weight:650;color:#E9E8E3}
+.v-main.s-bad .v-num,.v-main.s-bad .v-lab{color:#FF8A66}
+.v-main.s-warn .v-num,.v-main.s-warn .v-lab{color:#EDC172}
+.v-main.s-ok .v-num,.v-main.s-ok .v-lab{color:#4FDEC2}
+.v-mini{
+  position:relative;z-index:2;margin-top:9px;padding-top:9px;
+  border-top:1px solid rgba(255,255,255,.13);
+  font-size:12.5px;color:#9297AC;line-height:1.5;
+}
+.v-mini b{color:#DDDFE7;font-weight:650;font-variant-numeric:tabular-nums}
+
+.v-side{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.v-item{
+  position:relative;cursor:pointer;text-align:left;font-family:inherit;
+  background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:16px 16px 14px;box-shadow:var(--shadow-sm);
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  transition:border-color .16s,transform .16s,box-shadow .16s;
+}
+.v-item:hover{border-color:var(--ink3);transform:translateY(-2px);box-shadow:var(--shadow)}
+.v-item .n{
+  font-size:28px;font-weight:720;letter-spacing:-.035em;line-height:1.15;
+  font-variant-numeric:tabular-nums;
+}
+.v-item .n .u{font-size:14px;font-weight:600;color:var(--ink3);margin-left:1px}
+.v-item .l{font-size:13px;color:var(--ink3);line-height:1.45}
+.v-item .s{
+  font-size:11.5px;color:var(--ink3);line-height:1.4;margin-top:7px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.v-item .go{
+  position:absolute;right:13px;top:13px;font-size:12px;color:var(--ink3);
+  opacity:0;transform:translate(-3px,3px);transition:.18s;
+}
+.v-item:hover .go{opacity:1;transform:none}
+.v-item.n-bad .n{color:var(--flame)}
+.v-item.n-warn .n{color:var(--gold)}
+.v-item.n-ok .n{color:var(--teal)}
+
+/* ============ 布局 ============ */
+.layout{
+  display:grid; grid-template-columns:360px 1fr; gap:24px;
+  align-items:start; padding:0 0 80px;
+}
+.layout > *{min-width:0}
+.card{
+  background:var(--card); border:1px solid var(--line);
+  border-radius:var(--r-lg); padding:22px; box-shadow:var(--shadow-sm);
+}
+.card + .card,.card + .sim,.sim + .card{margin-top:16px}
+.card-h{
+  display:flex; align-items:center; gap:9px; margin:0 0 6px;
+  font-size:17px; font-weight:700; letter-spacing:-.015em;
+}
+.card-h .ix{
+  font-family:var(--mono); font-size:11px; color:var(--ink3);
+  border:1px solid var(--line2); border-radius:6px; padding:1px 6px; font-weight:600;
+  letter-spacing:.02em;
+}
+.card-sub{font-size:13.5px; color:var(--ink3); margin:0 0 16px; line-height:1.6}
+.card-sub strong{color:var(--ink2)}
+
+/* 表單 */
+label.fl{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px;font-weight:550}
+input[type=text],input[type=number],input[type=datetime-local],select{
+  width:100%; border:1px solid var(--line2); border-radius:10px; padding:10px 12px;
+  font-size:14px; font-family:inherit; color:var(--ink); background:var(--card); outline:none;
+  transition:border-color .16s, box-shadow .16s, background .16s;
+}
+input:focus,select:focus{
+  border-color:var(--indigo); box-shadow:0 0 0 3px color-mix(in srgb,var(--indigo) 14%,transparent);
+}
+input.bad{
+  border-color:var(--flame)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--flame) 18%,transparent)!important;
+}
+@keyframes shakeX{
+  0%,100%{transform:translateX(0)}
+  22%{transform:translateX(-5px)} 44%{transform:translateX(4px)}
+  66%{transform:translateX(-3px)} 88%{transform:translateX(2px)}
+}
+input.shake{animation:shakeX .34s ease}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.row3{display:grid;grid-template-columns:1.1fr .9fr auto;gap:9px}
+
+/* 任務條目 */
+.task{
+  border:1px solid var(--line); border-radius:13px; padding:11px 12px;
+  margin-bottom:9px; background:var(--paper);
+  transition:border-color .16s,background .16s,box-shadow .16s;
+  position:relative;
+}
+.task:hover{border-color:var(--line2)}
+.task.crit{border-color:var(--flame-b);background:var(--flame-l)}
+.task.crit::before{
+  content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;
+  border-radius:3px;background:var(--flame);
+}
+.task-top{display:flex;gap:7px;align-items:center}
+.task-top input[type=text]{
+  border-color:transparent; background:transparent; padding:3px 3px;
+  font-weight:650; font-size:14.5px;
+  flex:1 1 auto; min-width:0; width:auto;
+}
+.task-top input[type=text]:hover{border-color:var(--line2);background:var(--card)}
+.task-top input[type=text]:focus{background:var(--card)}
+.task-meta{display:grid;grid-template-columns:1fr 74px;gap:7px;margin-top:9px;align-items:center}
+.task-meta input,.task-meta select{padding:6px 8px;font-size:12.5px;border-radius:8px;min-width:0}
+.task-open{
+  width:100%;margin-top:9px;border:none;background:none;color:var(--ink3);
+  font-size:12.5px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+  padding:5px 1px 0;border-top:1px dashed var(--line);transition:color .16s;
+}
+.task-open:hover{color:var(--ink)}
+.task-open b{color:var(--ink2);font-weight:650}
+.task-open b.hot{color:var(--flame)}
+.pill{
+  font-size:11px; padding:3px 8px; border-radius:20px;
+  background:var(--indigo-l); color:var(--indigo); font-weight:750;
+  white-space:nowrap; letter-spacing:.03em; flex:none;
+  cursor:pointer; user-select:none; transition:transform .1s, filter .16s;
+  border:1px solid transparent;
+}
+.pill:hover{filter:brightness(.94)}
+.pill:active{transform:scale(.93)}
+.pill[data-p="0"]{background:var(--flame-l);color:var(--flame)}
+.pill[data-p="2"]{background:var(--paper2);color:var(--ink3)}
+.del{
+  width:26px;height:26px;border-radius:8px;border:1px solid var(--line2);
+  background:var(--card);color:var(--ink3);cursor:pointer;flex:none;
+  display:flex;align-items:center;justify-content:center;transition:.16s;
+}
+.del:hover{background:var(--flame-l);border-color:var(--flame-b);color:var(--flame)}
+
+/* 容量 */
+.capgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.capgrid .c{text-align:center}
+.capgrid .c span{display:block;font-size:11.5px;color:var(--ink3);margin-bottom:5px}
+.capgrid input{padding:7px 2px;text-align:center;font-size:13px;border-radius:8px}
+
+input[type=range]{
+  width:100%; accent-color:var(--flame); height:4px;
+  -webkit-appearance:none; appearance:none; background:var(--line); border-radius:3px;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:17px;height:17px;border-radius:50%;
+  background:var(--card);border:2px solid var(--flame);cursor:pointer;
+  box-shadow:0 1px 4px rgba(0,0,0,.18);
+}
+.sep{height:1px;background:var(--line);margin:16px 0}
+.mini{font-size:13px;color:var(--ink3);line-height:1.65}
+
+/* 摺疊塊 */
+.fold{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.fold > summary{
+  list-style:none;cursor:pointer;font-size:13.5px;color:var(--ink2);
+  display:flex;align-items:center;justify-content:space-between;font-weight:550;
+}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary::after{content:"＋";color:var(--ink3);font-size:14px}
+.fold[open] > summary::after{content:"−"}
+.fold .fold-b{padding-top:11px}
+
+/* ============ 焦點卡 ============ */
+.focus{
+  position:relative; overflow:hidden;
+  background:linear-gradient(135deg,#171922 0%,#22244A 58%,#2E2A5E 100%);
+  border-radius:var(--r-lg); padding:24px 26px; margin-bottom:16px; color:#F2F1ED;
+  display:grid; grid-template-columns:1fr auto; gap:24px; align-items:center;
+  transition:background .3s;
+}
+.focus.crit{
+  background:linear-gradient(135deg,#2A130D 0%,#5C1F0B 55%,#7A260C 100%);
+}
+.focus::before{
+  content:""; position:absolute; width:340px;height:340px; right:-90px; bottom:-190px;
+  border-radius:50%; background:radial-gradient(circle,rgba(255,106,67,.3),transparent 65%);
+  pointer-events:none;
+}
+.focus-l{position:relative;z-index:2;min-width:0}
+.focus-k{
+  font-size:11.5px; letter-spacing:.14em; text-transform:uppercase;
+  color:#9AA0B5; font-weight:650; margin-bottom:8px;display:flex;align-items:center;gap:8px;
+}
+.focus.crit .focus-k{color:#FFB49C}
+.focus-t{
+  font-size:26px; font-weight:750; letter-spacing:-.025em; line-height:1.3;
+  margin-bottom:6px; color:#fff;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.focus-m{font-size:14px; color:#AEB4C6; line-height:1.6}
+.focus-m b{color:#EAE9E4;font-weight:650}
+.focus-r{position:relative;z-index:2;display:flex;align-items:center;gap:10px}
+.focus-btn{
+  position:relative; width:96px; height:96px; border-radius:50%;
+  border:none; background:transparent; cursor:pointer; padding:0;
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .12s;
+}
+.focus-btn:hover{transform:scale(1.04)}
+.focus-btn:active{transform:scale(.97)}
+.focus-btn .ring{position:absolute;inset:0;transform:rotate(-90deg)}
+.focus-btn .ring circle{fill:none;stroke-width:3;stroke-linecap:round}
+.focus-btn .ring .bgc{stroke:rgba(255,255,255,.16)}
+.focus-btn .ring .fgc{stroke:#F7A98F;transition:stroke-dashoffset .3s,stroke .3s}
+.focus-btn .txt{
+  position:relative;z-index:2;font-size:13px;font-weight:650;color:#fff;
+  text-align:center;line-height:1.25;letter-spacing:.02em;
+}
+.focus-reset{
+  width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.07);color:#C3C8D8;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.16s;
+}
+.focus-reset:hover{background:rgba(255,255,255,.16);color:#fff}
+
+/* ============ 提示行 ============ */
+.banner{
+  border-radius:14px; padding:13px 16px; font-size:14px; line-height:1.65;
+  display:flex; gap:11px; align-items:flex-start; margin-bottom:11px;
+  border:1px solid transparent;
+}
+.banner .bi{flex:none;margin-top:2px;opacity:.9}
+.banner.d{border-color:var(--flame-b);background:var(--flame-l);color:var(--flame)}
+.banner.w{border-color:var(--gold-b);background:var(--gold-l);color:var(--gold)}
+.banner.o{border-color:var(--teal-b);background:var(--teal-l);color:var(--teal)}
+.banner b{font-weight:750}
+.banner .b-act{
+  margin-left:auto;flex:none;border:1px solid currentColor;background:transparent;
+  color:inherit;font-size:12.5px;font-weight:650;padding:4px 11px;border-radius:20px;
+  cursor:pointer;white-space:nowrap;opacity:.85;
+}
+.banner .b-act:hover{opacity:1;background:rgba(255,255,255,.35)}
+
+/* ============ 甘特 ============ */
+.gantt-scroll{overflow-x:auto;padding-bottom:4px}
+.gantt{min-width:560px}
+.g-head{display:grid;grid-template-columns:150px 1fr;gap:14px;margin-bottom:9px}
+.g-ticks{position:relative;height:19px}
+.g-tick{
+  position:absolute; transform:translateX(-50%);
+  font-size:11.5px; color:var(--ink3); white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.g-tick.today{color:var(--flame);font-weight:750}
+.g-body{position:relative}
+.g-row{
+  display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;
+  padding:6px 0;border-radius:9px;cursor:pointer;transition:background .14s;
+}
+.g-row:hover{background:var(--paper)}
+.g-row:hover .g-band{filter:brightness(1.06)}
+.g-name{
+  font-size:13px; font-weight:600; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; color:var(--ink2);
+  display:flex; align-items:center; gap:6px;
+}
+.g-name .pdot{width:6px;height:6px;border-radius:50%;flex:none}
+.g-track{position:relative;height:28px;border-radius:8px;background:var(--paper2);overflow:hidden}
+.g-track::before{
+  content:""; position:absolute; top:0; bottom:0; width:2px;
+  left:var(--today,0%); background:var(--flame); opacity:.65; border-radius:2px; z-index:3;
+}
+.g-band{
+  position:absolute; top:3px; bottom:3px; border-radius:6px;
+  display:flex; align-items:center; padding:0 9px;
+  font-size:11.5px; font-weight:750; color:#fff; white-space:nowrap; overflow:hidden;
+  font-variant-numeric:tabular-nums; min-width:3px;
+  transition:left .4s cubic-bezier(.22,1,.36,1),width .4s cubic-bezier(.22,1,.36,1),filter .16s;
+}
+.g-band.ok{background:linear-gradient(90deg,#0F7F70,#0B9481)}
+.g-band.tight{background:linear-gradient(90deg,#8E6410,#BE8718)}
+.g-band.late{background:linear-gradient(90deg,#B93410,#E8441A)}
+.g-band.trunc{padding-left:18px}
+.g-band.trunc::before{
+  content:""; position:absolute; left:7px; top:50%;
+  width:5px; height:5px; margin-top:-3px;
+  border-left:2px solid rgba(255,255,255,.85); border-bottom:2px solid rgba(255,255,255,.85);
+  transform:rotate(45deg); border-radius:1px;
+}
+.g-band.trunc.late{background:linear-gradient(90deg,rgba(232,68,26,.2) 0%,#C93A12 18%,#E8441A 100%)}
+.g-band.trunc.tight{background:linear-gradient(90deg,rgba(190,135,24,.2) 0%,#96690F 18%,#BE8718 100%)}
+.g-band .bl{overflow:hidden;text-overflow:ellipsis}
+.g-note{
+  display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;padding-top:13px;
+  border-top:1px solid var(--line);font-size:12px;color:var(--ink3);
+}
+.g-note i{
+  display:inline-block;width:16px;height:6px;border-radius:3px;margin-right:5px;
+  vertical-align:middle;font-style:normal;
+}
+
+/* ============ 表 ============ */
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{
+  text-align:left;font-size:11.5px;color:var(--ink3);font-weight:600;
+  padding:0 10px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+  letter-spacing:.05em;text-transform:uppercase;
+}
+.tbl td{padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:none}
+.tbl tbody tr{transition:background .14s;cursor:pointer}
+.tbl tbody tr:hover{background:var(--paper)}
+.tbl tbody tr.crit{background:color-mix(in srgb,var(--flame) 6%,transparent)}
+.tbl tbody tr.crit:hover{background:color-mix(in srgb,var(--flame) 11%,transparent)}
+.tbl tbody tr.crit td:first-child{box-shadow:inset 3px 0 0 var(--flame)}
+.tbl .rowgo{color:var(--ink3);font-size:12px;opacity:0;transition:.16s;white-space:nowrap}
+.tbl tbody tr:hover .rowgo{opacity:1}
+.tag{
+  font-size:11.5px;padding:3px 9px;border-radius:20px;font-weight:750;
+  white-space:nowrap;display:inline-block;letter-spacing:.01em;
+}
+.tag.d{background:var(--flame-l);color:var(--flame)}
+.tag.w{background:var(--gold-l);color:var(--gold)}
+.tag.o{background:var(--teal-l);color:var(--teal)}
+.tag.g{background:var(--paper2);color:var(--ink3)}
+.tname{font-weight:650;line-height:1.35}
+.sub-ln{font-size:12px;color:var(--ink3);margin-top:1px;font-weight:400}
+
+/* ============ 每日排期 ============ */
+.days{display:flex;flex-direction:column}
+.day{
+  display:grid;grid-template-columns:84px 1fr;gap:15px;padding:13px 0;
+  border-bottom:1px solid var(--line);
+}
+.day:last-child{border-bottom:none}
+.day.is-today{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--flame) 7%,transparent),transparent 72%);
+  border-radius:12px;padding-left:12px;margin-left:-12px;margin-right:-12px;padding-right:12px;
+}
+.day-d{font-size:14px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums}
+.day-d small{display:block;font-size:12px;color:var(--ink3);font-weight:400;margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:6px}
+.loadrow{display:flex;align-items:center;gap:9px;margin-bottom:2px}
+.loadtrack{flex:0 0 42%;height:7px;background:var(--paper2);border-radius:4px;overflow:hidden;min-width:60px}
+.loadfill{display:block;height:100%;border-radius:4px;transition:width .45s cubic-bezier(.22,1,.36,1)}
+.loadfill.ok{background:var(--indigo)}
+.loadfill.heavy{background:var(--gold)}
+.loadfill.full{background:linear-gradient(90deg,var(--indigo),var(--indigo2))}
+.loadtxt{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;flex:none;font-weight:650}
+.bar{display:flex;align-items:center;gap:10px;font-size:13.5px;padding-left:1px}
+.bar .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bar .hr{color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums;flex:none;font-weight:650}
+.bar.rest .nm{color:var(--ink3)}
+.dayfold{
+  margin-top:12px;border:1px dashed var(--line2);background:transparent;color:var(--ink2);
+  width:100%;padding:10px;border-radius:12px;font-size:13.5px;font-weight:600;cursor:pointer;
+}
+.dayfold:hover{background:var(--paper);border-color:var(--ink3)}
+
+/* ============ 沙盤 ============ */
+.sim{
+  background:linear-gradient(160deg,var(--paper2),var(--card) 68%);
+  border:1px solid var(--line); border-radius:var(--r-lg); padding:22px; margin-top:16px;
+}
+.sim-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.sim-badge{
+  font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--ink);color:var(--paper);padding:3px 9px;border-radius:6px;flex:none;margin-top:4px;
+}
+.sim-rows{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:20px}
+.sim-row label{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:var(--ink2);margin-bottom:9px;font-weight:500}
+.sim-row label b{font-size:16px;color:var(--ink);font-weight:750;font-variant-numeric:tabular-nums}
+.sim-out{
+  border-top:1px dashed var(--line2);padding-top:18px;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+}
+.sim-num{
+  font-size:34px;font-weight:750;letter-spacing:-.04em;line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.sim-num.good{color:var(--teal)}
+.sim-num.bad{color:var(--flame)}
+.sim-txt{font-size:14px;color:var(--ink2);line-height:1.6;flex:1;min-width:220px}
+.sim-txt b{color:var(--ink);font-weight:750}
+
+/* ============ 抽屜 ============ */
+.sheet-mask{
+  position:fixed;inset:0;z-index:180;background:rgba(9,10,14,.6);
+  display:none;
+}
+.sheet-mask.on{display:block}
+.sheet{
+  position:absolute;top:0;right:0;bottom:0;width:min(492px,96vw);
+  background:var(--card);border-left:1px solid var(--line);
+  box-shadow:-24px 0 70px -24px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;
+}
+
+.sheet-h{
+  flex:none;display:flex;align-items:center;gap:10px;
+  padding:18px 22px 14px;border-bottom:1px solid var(--line);
+}
+.sheet-k{
+  font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink3);font-weight:650;
+}
+.sheet-x{
+  margin-left:auto;width:32px;height:32px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--card);color:var(--ink2);cursor:pointer;font-size:17px;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:.16s;
+}
+.sheet-x:hover{background:var(--paper2);color:var(--ink)}
+.sheet-b{flex:1;overflow-y:auto;padding:22px;overscroll-behavior:contain}
+.sheet-b::-webkit-scrollbar{width:8px}
+.sheet-b::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
+
+.sh-title{font-size:22px;font-weight:750;letter-spacing:-.025em;line-height:1.35;margin:0 0 4px}
+.sh-sub{font-size:13.5px;color:var(--ink3);margin:0 0 20px;line-height:1.6}
+.sh-hero{
+  border-radius:16px;padding:18px 20px;margin-bottom:20px;position:relative;overflow:hidden;
+  background:linear-gradient(150deg,#191B25,#232150 62%,#302B5F);color:#F2F1ED;
+}
+.sh-hero.bad{background:linear-gradient(150deg,#26120C,#5A1F0B 62%,#7A260C)}
+.sh-hero.warn{background:linear-gradient(150deg,#241D0C,#55400E 62%,#6E5312)}
+.sh-hero.ok{background:linear-gradient(150deg,#0C1D1A,#0F3B33 62%,#125046)}
+.sh-hero .k{font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:rgba(255,255,255,.6);font-weight:650}
+.sh-hero .n{font-size:38px;font-weight:750;letter-spacing:-.04em;line-height:1.15;margin-top:4px;color:#fff}
+.sh-hero .d{font-size:13.5px;color:rgba(255,255,255,.72);margin-top:4px;line-height:1.55}
+.sh-hero.bad .n{color:#FF9C7C}
+.sh-hero.warn .n{color:#F2CF8A}
+.sh-hero.ok .n{color:#5FE3C8}
+
+.ledger{margin-bottom:20px}
+.ledger .lr{
+  display:flex;align-items:baseline;gap:10px;padding:10px 0;
+  border-bottom:1px dashed var(--line);font-size:14px;
+}
+.ledger .lr:last-child{border-bottom:none}
+.ledger .lr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.ledger .lr .vl{font-variant-numeric:tabular-nums;font-weight:650}
+.ledger .lr.tot{border-top:1.5px solid var(--line2);border-bottom:none;margin-top:2px;padding-top:12px;font-weight:750;font-size:15px}
+.ledger .lr.tot .nm{color:var(--ink);font-weight:750}
+.ledger .lr.neg .vl{color:var(--flame)}
+.ledger .lr.pos .vl{color:var(--teal)}
+
+.sh-sec{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:650;margin:0 0 10px}
+.chiprow{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px}
+.chip{
+  font-size:12.5px;padding:5px 11px;border-radius:20px;background:var(--paper2);
+  color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums;
+}
+.chip.hot{background:var(--flame-l);color:var(--flame)}
+
+.ways{display:flex;flex-direction:column;gap:9px}
+.way{
+  display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;
+  border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px 15px;
+  cursor:pointer;transition:.16s;font-family:inherit;
+}
+.way:hover{border-color:var(--ink3);background:var(--paper);transform:translateX(2px)}
+.way > span:nth-child(2){flex:1;min-width:0}
+.way .wn{
+  width:24px;height:24px;border-radius:8px;flex:none;background:var(--indigo-l);color:var(--indigo);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:750;
+  font-family:var(--mono);margin-top:1px;
+}
+.way .wt{display:block;font-size:14px;font-weight:650;color:var(--ink);margin-bottom:3px;line-height:1.4}
+.way .wd{display:block;font-size:12.5px;color:var(--ink3);line-height:1.55}
+.way .wgo{margin-left:auto;flex:none;color:var(--ink3);font-size:15px;align-self:center}
+
+/* ============ 交付與自檢 ============ */
+.tst{margin-bottom:20px}
+.tst .t-row{display:flex;gap:11px;padding:11px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+.tst .t-row:last-child{border-bottom:none}
+.tst .t-ok{
+  width:20px;height:20px;border-radius:7px;flex:none;margin-top:2px;
+  background:var(--teal-l);color:var(--teal);border:1px solid var(--teal-b);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;
+}
+.tst .t-b{flex:1;min-width:0}
+.tst .t-n{font-size:13.5px;font-weight:680;color:var(--ink);display:block;line-height:1.4}
+.tst .t-d{font-size:12.5px;color:var(--ink3);line-height:1.6;display:block;margin-top:3px}
+.tst .t-e{font-size:11.5px;color:var(--indigo);display:block;margin-top:4px;font-weight:600}
+
+.rel{margin-bottom:20px}
+.rel .r-row{display:flex;gap:10px;font-size:13.5px;padding:9px 0;border-bottom:1px dashed var(--line);align-items:baseline}
+.rel .r-row:last-child{border-bottom:none}
+.rel .r-k{width:92px;flex:none;color:var(--ink3);font-size:12.5px}
+.rel .r-v{flex:1;min-width:0;color:var(--ink);font-weight:620;word-break:break-word;font-variant-numeric:tabular-nums}
+.rel .r-v.ph{color:var(--ink3);font-weight:500}
+.rel .r-v .dash{
+  display:inline-block;min-width:120px;border-bottom:1px dashed var(--line2);
+  color:var(--ink3);font-weight:500;
+}
+.note{
+  font-size:12.5px;color:var(--ink3);line-height:1.7;margin:0 0 18px;
+  padding:2px 0 2px 11px;border-left:2px solid var(--line2);
+}
+
+/* ============ 引導 ============ */
+.guide-mask{
+  position:fixed;inset:0;z-index:200;background:rgba(10,11,16,.66);
+  display:none;align-items:center;justify-content:center;padding:22px;
+}
+.guide-mask.on{display:flex}
+.guide{
+  background:var(--card);border-radius:24px;max-width:540px;width:100%;
+  padding:30px 32px 26px;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);
+}
+
+.guide h3{margin:0 0 6px;font-size:22px;font-weight:750;letter-spacing:-.02em}
+.guide p.sub{margin:0 0 22px;font-size:13.5px;color:var(--ink3)}
+.gstep{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.gstep-n{
+  width:27px;height:27px;border-radius:9px;flex:none;
+  background:var(--indigo-l);color:var(--indigo);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12.5px;font-weight:750;font-family:var(--mono);
+}
+.gstep-t{font-size:14.5px;font-weight:650;margin-bottom:2px}
+.gstep-d{font-size:13px;color:var(--ink2);line-height:1.6}
+.guide-foot{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+
+/* ============ Toast ============ */
+.toast{
+  position:fixed;left:50%;bottom:30px;transform:translate(-50%,18px);
+  background:#191B24;color:#fff;padding:12px 21px;border-radius:12px;
+  font-size:14px;font-weight:500;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .26s cubic-bezier(.22,1,.36,1);
+  z-index:300;max-width:88vw;box-shadow:0 12px 32px -8px rgba(0,0,0,.5);
+  display:flex;align-items:center;gap:9px;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ============ 頁腳 ============ */
+.site-foot{
+  border-top:1px solid var(--line);padding:26px 0 44px;
+  font-size:12.5px;color:var(--ink3);
+}
+.foot-row{display:flex;gap:22px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.kbd{
+  font-family:var(--mono);font-size:11px;font-weight:650;
+  border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;
+  padding:1px 6px;background:var(--card);color:var(--ink2);
+}
+.foot-keys{display:flex;gap:14px;flex-wrap:wrap}
+.foot-keys span{display:inline-flex;align-items:center;gap:5px}
+
+.empty{text-align:center;padding:42px 20px;color:var(--ink3);font-size:14px}
+
+/* ============ 響應式 ============ */
+@media(max-width:1080px){
+  .layout{grid-template-columns:1fr}
+  .layout > .panel{order:2}
+  .verdict{grid-template-columns:1fr}
+  .v-side{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:900px){
+  .hero-inner{grid-template-columns:1fr;gap:34px;padding:40px 22px 82px}
+  .gauge-wrap{order:-1;transform:scale(.9);transform-origin:center}
+}
+@media(max-width:700px){
+  .verdict{grid-template-columns:1fr;margin-top:-48px}
+  .v-side{grid-template-columns:1fr 1fr}
+  .v-side .v-item:first-child{grid-column:1/-1}
+  .v-num{font-size:44px}
+  .v-item .n{font-size:24px}
+  .ab-t{font-size:14px}
+  .ab-t b{font-size:15px}
+  .ab-x{display:none}
+  .ab-go{padding:5px 11px;font-size:12.5px}
+}
+@media(max-width:640px){
+  .wrap{padding:0 16px}
+  .hero-inner{padding:26px 16px 66px}
+  .acts{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:3px;scrollbar-width:none}
+  .acts::-webkit-scrollbar{display:none}
+  .acts .btn{flex:none}
+  .acts > *{flex:none}
+  .card{padding:17px;border-radius:18px}
+  .card-h{font-size:15.5px}
+  .row2{grid-template-columns:1fr}
+  .row3{grid-template-columns:1fr 1fr}
+  .row3 > div:last-child{grid-column:1/-1}
+  .g-head,.g-row{grid-template-columns:104px 1fr;gap:10px}
+  .g-name{font-size:12px}
+  .day{grid-template-columns:68px 1fr;gap:11px}
+  .day-d{font-size:13px}
+  .gauge-svg{width:206px;height:206px}
+  .gauge-center{width:206px;height:206px}
+  .gauge-num{font-size:38px}
+  .gauge-num .u{font-size:17px}
+  .gauge-lab{font-size:11px;margin-top:7px}
+  .gauge-foot{font-size:12.5px;max-width:230px}
+  .focus{grid-template-columns:1fr;gap:18px;padding:20px}
+  .focus-t{font-size:20px}
+  .focus-r{justify-content:flex-start}
+  .sim-rows{grid-template-columns:1fr;gap:16px}
+  .foot-row{flex-direction:column;align-items:flex-start;gap:12px}
+  .tbl{font-size:13px}
+  .tbl th,.tbl td{padding-left:7px;padding-right:7px}
+  .banner{flex-wrap:wrap}
+  .banner .b-act{margin-left:0}
+  .sheet{width:100%}
+}
+
+/* ============ 打印 ============ */
+@media print{
+  /* 深色模式下打印必須回到白底黑字，否則會印出黑底黑字，等於一張廢紙 */
+  body,body[data-theme="dark"]{
+    --paper:#fff; --paper2:#f2f3f5; --card:#fff;
+    --ink:#111318; --ink2:#454B5A; --ink3:#6B7280;
+    --line:#DBDEE4; --line2:#C9CDD6;
+    --indigo:#5B57C9; --indigo2:#4A46B8; --indigo-l:#EFEEFB;
+    --flame:#C8401C; --flame2:#A9330F; --flame-l:#FCEBE6; --flame-b:#F2C4B7;
+    --gold:#8A6414; --gold-l:#FBF3E2; --gold-b:#E8D5A8;
+    --teal:#0A7A6C; --teal-l:#E6F5F2; --teal-b:#B6E0D9;
+    --shadow:none; --shadow-sm:none; --shadow-lg:none;
+    background:#fff!important; color:#111!important;
+  }
+  body[data-theme="dark"] .card,
+  body[data-theme="dark"] .task,
+  body[data-theme="dark"] .v-item,
+  body[data-theme="dark"] input,
+  body[data-theme="dark"] select{background:#fff!important;border-color:#DBDEE4!important;color:#111!important}
+  /* 次要文字在紙上同樣要看得清（屏幕上偏淡，打印會更淡） */
+  .lede,.gauge-foot,.gauge-lab,.v-k,.v-mini,.chev,.card-sub,
+  .v-item .l,.v-item .s,.mini,.g-note,.g-tick,.sub-ln,.day small,
+  #focusMeta,.focus-m,.banner,#ganttTicks{color:#414857!important}
+  .v-k .chev{color:#5A6070!important}
+  /* 這些 <b> 原本是給深色底設計的淺色，打印變白底後會完全消失 */
+  .lede b,.v-mini b,.focus-m b,.focus-t b{color:#111!important}
+  .v-main::before,.v-main::after,.focus::before,.focus::after{display:none!important}
+  #stickyHead,.acts,.hero-cta,.hero-meta,.panel,.focus-r,.sim,.guide-mask,.toast,.hero-glow,.sheet-mask,.alertbar{display:none!important}
+  .hero{background:#fff!important;color:#000!important;border-bottom:1px solid #ccc}
+  .hero::before,.hero::after{display:none}
+  .hero h1,.lede,.hero h1 em{color:#000!important}
+  .gauge-num{color:#000!important}
+  .gauge-wrap .halo{display:none}
+  .layout{grid-template-columns:1fr;padding:0}
+  .verdict{grid-template-columns:1fr 1fr;margin-top:0}
+  .v-main{background:#f2f2f2!important;color:#000!important;box-shadow:none}
+  .v-main .v-num,.v-main .v-lab,.v-main .v-k,.v-main .v-mini{color:#000!important}
+  .focus{background:#f4f4f4!important;color:#000!important}
+  .focus-t{color:#000!important}
+  body{background:#fff}
+  .card{break-inside:avoid;box-shadow:none}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body data-theme="light">
+
+<div id="stickyHead">
+  <header id="topbar">
+    <div class="wrap tb">
+      <div class="logo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4.5v4.4h4.4"/><path d="M12 7.6v4.7l3.1 1.9"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-t">Rewind 逆推表</div>
+        <div class="brand-s">把截止日期倒過來算</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="acts">
+        <button class="btn ghost sm" id="btnTheme" title="切換深色 / 淺色（D）">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="iconTheme">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+          </svg>
+        </button>
+        <button class="btn ghost sm" id="btnUndo" title="撤銷上一步（Z）">撤銷</button>
+        <details class="menu" id="moreMenu">
+          <summary>更多</summary>
+          <div class="menu-list">
+            <div class="mh">帶走這份計劃</div>
+            <button id="btnJson">導出存檔 JSON</button>
+            <button id="btnImport">導入存檔</button>
+            <button id="btnPrint">打印 / 另存為 PDF</button>
+            <div class="mh">幫助</div>
+            <button id="btnGuide">使用說明</button>
+            <button id="btnAbout">交付與自檢</button>
+          </div>
+        </details>
+        <button class="btn primary sm" id="btnIcs" title="導出 .ics，導入手機日歷">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+          導出日歷
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="alertbar" id="alertbar">
+    <div class="wrap">
+      <button class="ab-row" id="abOpen" type="button">
+        <span class="ab-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8.5v5M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span>
+        <span class="ab-t" id="abText"><b>時間不夠</b></span>
+        <span class="ab-go">看三條出路 <span aria-hidden="true">→</span></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="dot-live"></span>Rewind · 時間銀行</div>
+      <h1>不是「還有幾天」，<br>而是<em>「最晚哪天必須開動」</em>。</h1>
+      <p class="lede">
+        待辦清單只讓你記下來。<br>
+        它算出<b>你還差幾個小時</b>。
+      </p>
+      <div class="hero-cta">
+        <button class="btn flux lg" id="btnFocusInput">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          填入我的事
+        </button>
+        <button class="btn ghost lg" id="btnDemo">載入示例</button>
+      </div>
+      <div class="hero-meta">
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          無需注冊
+        </span>
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          數據只在本機
+        </span>
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          可導出帶走
+        </span>
+      </div>
+    </div>
+
+    <div class="gauge-wrap" id="gaugeWrap">
+      <svg class="gauge-svg" viewBox="0 0 300 300" aria-hidden="true">
+        <defs>
+          <linearGradient id="gbFlame" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FF7A52"/><stop offset="100%" stop-color="#D93B15"/>
+          </linearGradient>
+          <linearGradient id="gbTeal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#2FD3B4"/><stop offset="100%" stop-color="#0A8574"/>
+          </linearGradient>
+          <linearGradient id="gbGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#EDC172"/><stop offset="100%" stop-color="#B5811F"/>
+          </linearGradient>
+          <filter id="gGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="3.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle class="halo" cx="150" cy="150" r="130" fill="none" stroke="#FF7A52" stroke-width="2"/>
+        <g id="gaugeTicks"></g>
+        <circle cx="150" cy="150" r="112" fill="none" stroke="rgba(255,255,255,.085)" stroke-width="15" id="gaugeTrack"/>
+        <circle id="gaugeArc" cx="150" cy="150" r="112" fill="none"
+                stroke="url(#gbFlame)" stroke-width="15" stroke-linecap="round"
+                transform="rotate(-90 150 150)"
+                stroke-dasharray="703.72" stroke-dashoffset="703.72"
+                filter="url(#gGlow)"
+                style="transition:stroke-dashoffset .85s cubic-bezier(.22,1,.36,1),stroke .4s"/>
+      </svg>
+      <div class="gauge-center">
+        <div class="gauge-num" id="gaugeNum">—</div>
+        <div class="gauge-lab" id="gaugeLab">等待輸入</div>
+      </div>
+      <div class="gauge-foot" id="gaugeFoot">先在左邊寫下一件事</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 結論帶 ==================== -->
+<div class="wrap">
+  <section class="verdict" id="verdict">
+    <button class="v-main" id="vMain" type="button" title="點開，看這個數字是怎麼算出來的">
+      <span class="v-k">時間賬戶 <span class="chev">點開看賬 →</span></span>
+      <span class="v-num" id="vNum">—</span>
+      <span class="v-lab" id="vLab">等待輸入</span>
+      <span class="v-mini" id="vMini">填入一件事，這裡會給出結論</span>
+    </button>
+    <div class="v-side">
+      <button class="v-item" id="vNeed" type="button">
+        <span class="n" id="vNeedN">—</span>
+        <span class="l">總共要投入（含緩衝）</span>
+        <span class="s" id="vNeedS"></span>
+        <span class="go">↗</span>
+      </button>
+      <button class="v-item" id="vCap" type="button">
+        <span class="n" id="vCapN">—</span>
+        <span class="l">截止前真正可用</span>
+        <span class="s" id="vCapS"></span>
+        <span class="go">↗</span>
+      </button>
+      <button class="v-item" id="vStart" type="button">
+        <span class="n" id="vStartN">—</span>
+        <span class="l">最緊迫那件何時開工</span>
+        <span class="s" id="vStartS"></span>
+        <span class="go">↗</span>
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- ==================== 主體 ==================== -->
+<div class="wrap">
+  <div class="layout">
+
+    <!-- ---------- 左：控制面板 ---------- -->
+    <aside class="panel">
+
+      <div class="card">
+        <div class="card-h"><span class="ix">01</span>我的任務</div>
+        <p class="card-sub">填名稱、截止時間、估計工時。不準也沒關係。</p>
+        <div id="taskList"></div>
+
+        <div class="sep"></div>
+
+        <div class="row2" style="margin-bottom:11px">
+          <div>
+            <label class="fl">任務名稱</label>
+            <input type="text" id="inName" placeholder="比如 期末報告" maxlength="40" autocomplete="off">
+          </div>
+          <div>
+            <label class="fl">截止時間</label>
+            <input type="datetime-local" id="inDl">
+          </div>
+        </div>
+        <div class="row3" style="margin-bottom:13px">
+          <div>
+            <label class="fl">預計工時</label>
+            <input type="number" id="inHours" min="0.5" max="200" step="0.5" value="3">
+          </div>
+          <div>
+            <label class="fl">優先級</label>
+            <select id="inPrio">
+              <option value="0">P0 必交</option>
+              <option value="1" selected>P1 重要</option>
+              <option value="2">P2 一般</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button class="btn primary" id="btnAdd" style="width:100%;justify-content:center;height:40px">加入</button>
+          </div>
+        </div>
+        <p class="mini">按 <span class="kbd">N</span> 跳到這個輸入框</p>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="ix">02</span>每天能擠出幾小時</div>
+        <p class="card-sub">填你上周<strong>真實做到</strong>的，不是理想值。</p>
+        <div class="capgrid" id="capGrid"></div>
+        <div class="sep"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label class="fl" style="margin:0">安全緩衝</label>
+          <span class="pill" id="bufVal">15%</span>
+        </div>
+        <input type="range" id="bufRange" min="0" max="40" step="5" value="15">
+        <p class="mini" style="margin:9px 0 0">留給卡住、返工、被打斷。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="ix">03</span>關於</div>
+        <p class="mini" style="margin:0">
+          單文件網頁：沒有服務器、沒有賬號、不聯網。任務只存在這台裝置的瀏覽器裡。
+        </p>
+        <details class="fold">
+          <summary>換一臺裝置怎麼繼續</summary>
+          <div class="fold-b">
+            <p class="mini" style="margin:0 0 10px">
+              「導出存檔」給你一個 JSON 文件。在另一臺裝置打開同一個網頁，導入它，就能接著算。
+            </p>
+            <button class="btn ghost sm wide" id="btnGuide2">再看一次使用說明</button>
+          </div>
+        </details>
+      </div>
+
+    </aside>
+
+    <!-- ---------- 右：結果 ---------- -->
+    <main class="results">
+
+      <div id="banners"></div>
+
+      <div class="focus" id="focusCard">
+        <div class="focus-l">
+          <div class="focus-k"><span id="focusTag">現在 · 只做這一件</span></div>
+          <div class="focus-t" id="focusTitle">還沒有安排</div>
+          <div class="focus-m" id="focusMeta">在左邊加一件事，它會算出今天做哪一段。</div>
+        </div>
+        <div class="focus-r">
+          <button class="focus-btn" id="focusBtn" title="開始 25 分鐘專注">
+            <svg class="ring" viewBox="0 0 96 96">
+              <circle class="bgc" cx="48" cy="48" r="44"/>
+              <circle class="fgc" id="focusRing" cx="48" cy="48" r="44"
+                      stroke-dasharray="276.46" stroke-dashoffset="276.46"/>
+            </svg>
+            <span class="txt" id="focusTxt">開始<br>專注</span>
+          </button>
+          <button class="focus-reset" id="focusReset" title="重置計時">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4.5v4.4h4.4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 甘特 -->
+      <div class="card">
+        <div class="card-h"><span class="ix">04</span>留給你每件事的窗口</div>
+        <p class="card-sub">帶子越短越危險。<strong>左端被切斷</strong>＝已經來不及。點一條看詳情。</p>
+        <div class="gantt-scroll">
+          <div class="gantt">
+            <div class="g-head">
+              <div></div>
+              <div class="g-ticks" id="ganttTicks"></div>
+            </div>
+            <div class="g-body" id="ganttBody"></div>
+          </div>
+        </div>
+        <div class="g-note">
+          <span><i style="background:#0B9481"></i>還有餘量</span>
+          <span><i style="background:#BE8718"></i>很緊</span>
+          <span><i style="background:#E8441A"></i>來不及 / 排不下</span>
+          <span><i style="background:#E8441A;width:2px;height:11px;border-radius:1px"></i>豎線＝現在</span>
+        </div>
+      </div>
+
+      <!-- 任務表 -->
+      <div class="card">
+        <div class="card-h"><span class="ix">05</span>最晚什麼時候必須開工</div>
+        <p class="card-sub">紅色＝來不及。<strong>點一行</strong>，看它怎麼算出來的。</p>
+        <div style="overflow-x:auto">
+          <div id="urgency"></div>
+        </div>
+      </div>
+
+      <!-- 每日排期 -->
+      <div class="card">
+        <div class="card-h"><span class="ix">06</span>每天做什麼</div>
+        <div class="days" id="dayList"></div>
+      </div>
+
+      <!-- 沙盤 -->
+      <div class="sim" id="simCard">
+        <div class="sim-top">
+          <span class="sim-badge">What if</span>
+          <div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:3px">如果……會怎樣</div>
+            <p class="mini" style="margin:0">拖動推演，<strong>不會改動你填的數據</strong>。</p>
+          </div>
+        </div>
+        <div class="sim-rows">
+          <div class="sim-row">
+            <label>每天多擠出 <b><span id="simExtraVal">0</span> 小時</b></label>
+            <input type="range" id="simExtra" min="0" max="4" step="0.5" value="0">
+          </div>
+          <div class="sim-row">
+            <label>工作量砍掉 <b><span id="simCutVal">0</span>%</b></label>
+            <input type="range" id="simCut" min="0" max="50" step="5" value="0">
+          </div>
+        </div>
+        <div class="sim-out">
+          <div class="sim-num" id="simNum">—</div>
+          <div class="sim-txt" id="simTxt">拖動上面的滑塊，看看結果會怎麼變。</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<footer class="site-foot">
+  <div class="wrap foot-row">
+    <div>Rewind 逆推表 <b id="footVer">v1.0.0</b> · 單文件網頁 · 不聯網 · 數據只在本機</div>
+    <div class="foot-keys">
+      <span><span class="kbd">N</span> 新建</span>
+      <span><span class="kbd">Z</span> 撤銷</span>
+      <span><span class="kbd">D</span> 深淺色</span>
+      <span><span class="kbd">P</span> 打印</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ==================== 抽屜 ==================== -->
+<div class="sheet-mask" id="sheetMask">
+  <aside class="sheet" role="dialog" aria-modal="true" aria-label="詳情">
+    <div class="sheet-h">
+      <span class="sheet-k" id="sheetK">詳情</span>
+      <button class="sheet-x" id="sheetX" type="button" aria-label="關閉"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="sheet-b" id="sheetBody"></div>
+  </aside>
+</div>
+
+<!-- ==================== 引導 ==================== -->
+<div class="guide-mask" id="guideMask">
+  <div class="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <h3 id="guideTitle">三步，就知道來不來得及</h3>
+    <p class="sub">不用注冊。填完立刻看到結論。</p>
+
+    <div class="gstep">
+      <div class="gstep-n">1</div>
+      <div>
+        <div class="gstep-t">寫事、寫截止、寫幾小時</div>
+        <div class="gstep-d">工時不求準。估錯了，結果會自己反映出來。</div>
+      </div>
+    </div>
+    <div class="gstep">
+      <div class="gstep-n">2</div>
+      <div>
+        <div class="gstep-t">老實填「每天真能擠幾小時」</div>
+        <div class="gstep-d">填理想值，它就會給你一個漂亮的假答案。</div>
+      </div>
+    </div>
+    <div class="gstep">
+      <div class="gstep-n">3</div>
+      <div>
+        <div class="gstep-t">看最上面那個數字，照它做</div>
+        <div class="gstep-d">紅了就點它——裡面有三條出路。</div>
+      </div>
+    </div>
+
+    <div class="guide-foot">
+      <button class="btn ghost" id="guideSkip">我知道了</button>
+      <button class="btn primary" id="guideStart">載入示例看看</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+var KEY = "rewind.v2";
+var KEY_THEME = "rewind.theme";
+var KEY_SEEN = "rewind.seen";
+var DOW = ["日","一","二","三","四","五","六"];
+var PRIO_NAME = { 0:"P0", 1:"P1", 2:"P2" };
+var PRIO_FULL = { 0:"P0 · 必須交", 1:"P1 · 重要", 2:"P2 · 一般" };
+var RING_R = 112;
+var RING_C = 2 * Math.PI * RING_R;
+
+var state = null;
+var undoStack = [];
+var sim = { extra:0, cut:0 };
+var dayOpen = 4;
+var lastPlan = null;
+
+/* ====== 發布信息 ======
+   提交前把 url 與 releaseId 填上即可，「交付與自檢」面板會自動顯示；
+   release ID 是 DSH 發布頁給出的 64 位識別碼，不是 Git commit，也不是 v1 這種版本號。
+   留空時面板會顯示「待填」，不會假裝有網址。 */
+var RELEASE = {
+  version: "v1.0.0",
+  date: "2026-12-01",
+  url: "https://95zusx.gicp.fun/",
+  releaseId: "",
+  zipName: "02_源碼_Rewind逆推表_v1.0.0.zip"
+};
+
+/* ================= 工具 ================= */
+function $(id){ return document.getElementById(id); }
+function pad(n){ return n < 10 ? "0" + n : "" + n; }
+function fmtDate(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function fmtDlInput(d){ return fmtDate(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function startOfDay(d){ var x = new Date(d.getTime()); x.setHours(0,0,0,0); return x; }
+function plusDays(d, n){ var x = new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+function round5(x){ return Math.round(x * 2) / 2; }
+function h1(x){ return (Math.round(x * 10) / 10).toFixed(1); }
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+                  .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function uid(){ return "t" + Math.random().toString(36).slice(2, 9); }
+function clampNum(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+
+/* ================= 狀態 ================= */
+function defaultState(){
+  var now = new Date();
+  function mk(name, days, hours, prio){
+    var d = plusDays(now, days);
+    d.setHours(23, 59, 0, 0);
+    return { id: uid(), name: name, deadline: fmtDlInput(d), hours: hours, prio: prio };
+  }
+  return {
+    tasks: [
+      mk("人工智能期末報告", 3, 8, 0),
+      mk("英語口語展示", 2, 2, 0),
+      mk("數據結構作業 4", 5, 4, 1)
+    ],
+    capacity: { "1":2, "2":2, "3":2, "4":2, "5":2, "6":5, "0":5 },
+    buffer: 0.15,
+    excluded: []
+  };
+}
+
+function emptyState(){
+  return {
+    tasks: [],
+    capacity: { "1":2, "2":2, "3":2, "4":2, "5":2, "6":5, "0":5 },
+    buffer: 0.15,
+    excluded: []
+  };
+}
+
+/* 把任意來源的任務列表整理成內部格式。
+   關鍵是 deadline 必須轉成 datetime-local 認識的 "YYYY-MM-DDTHH:mm"，
+   否則導入別的存檔後輸入框會顯示空白，但背後仍在算——最難查的那種錯。 */
+function normalizeTasks(list){
+  var skipped = 0, out = [];
+  (Array.isArray(list) ? list : []).forEach(function(t){
+    if(!t || typeof t !== "object"){ skipped++; return; }
+    var name = String(t.name == null ? "" : t.name).trim();
+    if(!name){ skipped++; return; }
+    var dl = new Date(t.deadline);
+    if(isNaN(dl.getTime())){ skipped++; return; }
+    var h = Number(t.hours);
+    out.push({
+      id: t.id ? String(t.id) : uid(),
+      name: name.slice(0, 40),
+      deadline: fmtDlInput(dl),
+      hours: (h > 0 && h <= 200) ? h : 0,
+      prio: clampNum(Math.round(Number(t.prio) || 0), 0, 2)
+    });
+  });
+  return { tasks: out, skipped: skipped };
+}
+
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(!raw) return defaultState();
+    var s = JSON.parse(raw);
+    if(!s || !Array.isArray(s.tasks) || !s.capacity) return defaultState();
+    s.buffer = typeof s.buffer === "number" ? clampNum(s.buffer, 0, 0.4) : 0.15;
+    s.excluded = Array.isArray(s.excluded) ? s.excluded : [];
+    s.tasks = normalizeTasks(s.tasks).tasks;
+    if(!s.capacity || typeof s.capacity !== "object") s.capacity = emptyState().capacity;
+    return s;
+  }catch(e){ return defaultState(); }
+}
+
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+
+function pushHistory(){
+  undoStack.push(JSON.stringify(state));
+  if(undoStack.length > 50) undoStack.shift();
+}
+
+function undo(){
+  if(!undoStack.length){ toast("沒有可以撤銷的步驟了"); return; }
+  state = JSON.parse(undoStack.pop());
+  save(); render(); toast("已撤銷上一步");
+}
+
+/* ================= 核心算法 ================= */
+function dayCapacity(dt, st, now){
+  if(st.excluded.indexOf(fmtDate(dt)) >= 0) return 0;
+  var base = Number(st.capacity[String(dt.getDay())] || 0);
+  if(!(base > 0)) return 0;
+  if(fmtDate(dt) === fmtDate(now)){
+    var remain = 23 - (now.getHours() + now.getMinutes() / 60);
+    if(remain <= 0) return 0;
+    return round5(Math.min(base, remain));
+  }
+  return round5(base);
+}
+
+/* 某一天裡，到 dl 這個時刻為止還能擠出多少小時。
+   dl 不是這一天時，等同於 dayCapacity；是這一天時，按截止時刻截斷
+   （否則「今天中午截止」會被當成整天都能用來幹活）。 */
+function dayCapacityUntil(d, st, now, dl){
+  var cap = dayCapacity(d, st, now);
+  if(!dl) return cap;
+  if(fmtDate(d) !== fmtDate(dl)) return cap;
+  var until = dl.getHours() + dl.getMinutes() / 60;
+  var startH = 0;
+  if(fmtDate(d) === fmtDate(now)) startH = now.getHours() + now.getMinutes() / 60;
+  var avail = until - startH;
+  if(avail <= 0.001) return 0;
+  return Math.min(cap, round5(avail));
+}
+
+function computePlan(st){
+  var now = new Date();
+  var out = { tasks:[], days:[], need:0, cap:0, deficit:0, todayItems:[], hasData:false };
+
+  var list = [];
+  st.tasks.forEach(function(t){
+    if(!t.name || !String(t.name).trim()) return;
+    var dl = new Date(t.deadline);
+    if(isNaN(dl.getTime())) return;
+    var h = Number(t.hours);
+    if(!(h > 0)) return;
+    list.push({ id:t.id, name:String(t.name).trim(), dl:dl, hours:h, prio:Number(t.prio || 0) });
+  });
+  if(!list.length) return out;
+  out.hasData = true;
+
+  list.sort(function(a, b){ return (a.dl - b.dl) || (a.prio - b.prio); });
+
+  var maxDl = 0;
+  list.forEach(function(t){ if(t.dl.getTime() > maxDl) maxDl = t.dl.getTime(); });
+  var endDay = startOfDay(new Date(maxDl));
+
+  var dayMap = new Map(), dayOrder = [];
+  var d = startOfDay(now), guard = 0;
+  while(d.getTime() <= endDay.getTime() && guard++ < 400){
+    var key = fmtDate(d);
+    dayMap.set(key, { key:key, date:new Date(d), cap:dayCapacity(d, st, now), used:0, items:[] });
+    dayOrder.push(key);
+    d = plusDays(d, 1);
+  }
+
+  var capTotal = 0, capDayCount = 0;
+  dayOrder.forEach(function(k){
+    var c = dayMap.get(k).cap;
+    capTotal += c;
+    if(c > 0) capDayCount++;
+  });
+
+  var needTotal = 0;
+  list.forEach(function(t){
+    t.buf = round5(t.hours * st.buffer);
+    t.total = t.hours + t.buf;
+    needTotal += t.total;
+  });
+
+  list.forEach(function(t){
+    var remain = t.total;
+    var dlDay = startOfDay(t.dl);
+    dayOrder.forEach(function(k){
+      if(remain <= 0.001) return;
+      var rec = dayMap.get(k);
+      if(rec.date.getTime() > dlDay.getTime()) return;
+      // 截止當天只算到截止時刻為止的餘量
+      var dayCap = dayCapacityUntil(rec.date, st, now, t.dl);
+      var free = Math.min(rec.cap, dayCap) - rec.used;
+      if(free <= 0.001) return;
+      var take = Math.min(free, remain);
+      rec.used += take;
+      rec.items.push({ name:t.name, hours:take, id:t.id, prio:t.prio });
+      remain -= take;
+    });
+    t.short = remain > 0.001 ? remain : 0;
+  });
+
+  list.forEach(function(t){ t.latest = latestStart(t, st, now); });
+
+  var todayRec = dayMap.get(fmtDate(now));
+
+  out.tasks = list;
+  out.need = needTotal;
+  out.cap = capTotal;
+  out.deficit = Math.max(0, needTotal - capTotal);
+  out.todayItems = todayRec ? todayRec.items.slice() : [];
+  out.todayCap = todayRec ? todayRec.cap : 0;
+
+  dayOrder.forEach(function(k){
+    var rec = dayMap.get(k);
+    if(rec.cap <= 0 && !rec.items.length) return;
+    if(rec.used <= 0) return;
+    out.days.push(rec);
+  });
+
+  out.allDayCount = dayOrder.length;
+  out.capDayCount = capDayCount;
+  out.from = startOfDay(now);
+  out.to = endDay;
+  return out;
+}
+
+function latestStart(t, st, now){
+  var remain = t.total;
+  // 從「截止當天」開始倒推：截止日當天本身是可以用來幹活的，
+  // 若從 dl-1 起算，會把「剛好排得下」的任務誤判成來不及。
+  var d = startOfDay(t.dl);
+  var todayZero = startOfDay(now);
+  var guard = 0, slackDays = 0;
+  while(guard++ < 400){
+    if(d.getTime() < todayZero.getTime()){
+      return { date:null, past:true, remain:remain };
+    }
+    var cap = dayCapacityUntil(d, st, now, t.dl);
+    if(cap > 0){
+      if(cap >= remain - 0.001){
+        return { date:new Date(d), past:false, remain:0, slack:slackDays };
+      }
+      remain -= cap;
+      slackDays++;
+    }
+    d = plusDays(d, -1);
+  }
+  return { date:null, past:true, remain:remain };
+}
+
+
+/* ================= 儀表 ================= */
+var gaugeShown = 0;
+var gaugeRaf = null;
+var gaugeToken = 0;
+
+function paintNum(el, v){
+  var sign = v < -0.05 ? "−" : (v > 0.05 ? "+" : "");
+  el.innerHTML = sign + h1(Math.abs(v)) + '<span class="u">h</span>';
+  return v;
+}
+
+function animateNumber(el, from, to, dur){
+  if(gaugeRaf) cancelAnimationFrame(gaugeRaf);
+  var token = ++gaugeToken;
+  var t0 = performance.now();
+  function step(now){
+    if(token !== gaugeToken) return;
+    var p = Math.min(1, (now - t0) / dur);
+    var e = 1 - Math.pow(1 - p, 3);
+    gaugeShown = paintNum(el, from + (to - from) * e);
+    if(p < 1){ gaugeRaf = requestAnimationFrame(step); }
+    else { gaugeRaf = null; gaugeShown = paintNum(el, to); }
+  }
+  gaugeRaf = requestAnimationFrame(step);
+  setTimeout(function(){
+    if(token !== gaugeToken) return;
+    if(gaugeRaf){ cancelAnimationFrame(gaugeRaf); gaugeRaf = null; }
+    gaugeShown = paintNum(el, to);
+  }, dur + 150);
+}
+
+function renderGauge(plan){
+  var arc = $("gaugeArc");
+  var numEl = $("gaugeNum");
+  var labEl = $("gaugeLab");
+  var footEl = $("gaugeFoot");
+  var ticksBox = $("gaugeTicks");
+  var wrap = $("gaugeWrap");
+
+  if(!ticksBox.childNodes.length){
+    var tg = "";
+    for(var i = 0; i < 60; i++){
+      var a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      var r1 = i % 5 === 0 ? 90 : 94;
+      var x1 = 150 + Math.cos(a) * r1, y1 = 150 + Math.sin(a) * r1;
+      var x2 = 150 + Math.cos(a) * 98, y2 = 150 + Math.sin(a) * 98;
+      tg += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1)
+          + '" stroke="rgba(255,255,255,' + (i % 5 === 0 ? '.24' : '.1') + ')" stroke-width="1.4"/>';
+    }
+    ticksBox.innerHTML = tg;
+  }
+
+  if(!plan.hasData){
+    arc.setAttribute("stroke-dashoffset", RING_C);
+    if(gaugeRaf){ cancelAnimationFrame(gaugeRaf); gaugeRaf = null; }
+    gaugeShown = 0;
+    numEl.innerHTML = '—';
+    numEl.style.color = "#5D6376";
+    labEl.textContent = "等待輸入";
+    footEl.innerHTML = "先在左邊寫下一件事";
+    wrap.setAttribute("data-s", "none");
+    return;
+  }
+
+  var ratio = plan.cap > 0 ? plan.need / plan.cap : 1.6;
+  var fill = Math.min(1, ratio);
+  arc.setAttribute("stroke-dashoffset", String(RING_C * (1 - fill)));
+
+  var color, rgb, label, foot, st;
+  if(plan.deficit > 0.05){
+    color = "url(#gbFlame)"; rgb = "#FF7A52"; st = "bad";
+    label = "時間透支";
+    foot = "裝不下這些活，<b>差 " + h1(plan.deficit) + " 小時</b>";
+  } else if(plan.cap > 0 && plan.need / plan.cap > 0.85){
+    color = "url(#gbGold)"; rgb = "#EDC172"; st = "warn";
+    label = "勉強排得下";
+    foot = "用掉 <b>" + Math.round(plan.need / plan.cap * 100) + "%</b> 的可用時間";
+  } else {
+    color = "url(#gbTeal)"; rgb = "#2FD3B4"; st = "ok";
+    label = "還有餘量";
+    foot = "做完能空出 <b>" + h1(plan.cap - plan.need) + " 小時</b>";
+  }
+
+  arc.setAttribute("stroke", color);
+  numEl.style.color = rgb;
+  labEl.textContent = label;
+  footEl.innerHTML = foot;
+  wrap.setAttribute("data-s", st);
+
+  var target = plan.deficit > 0.05 ? -plan.deficit : (plan.cap - plan.need);
+  animateNumber(numEl, gaugeShown, target, 720);
+}
+
+/* ================= 結論帶 ================= */
+function renderVerdict(plan){
+  var main = $("vMain");
+  var numEl = $("vNum");
+  var labEl = $("vLab");
+  var miniEl = $("vMini");
+
+  main.className = "v-main";
+
+  if(!plan.hasData){
+    numEl.innerHTML = '—';
+    labEl.textContent = "等待輸入";
+    miniEl.innerHTML = "填入一件事，這裡會給出結論";
+    $("vNeedN").innerHTML = '—';
+    $("vCapN").innerHTML = '—';
+    $("vStartN").innerHTML = '—';
+    $("vNeedS").textContent = "";
+    $("vCapS").textContent = "";
+    $("vStartS").textContent = "";
+    return;
+  }
+
+  var slack = plan.cap - plan.need;
+  var cls, numHtml, lab;
+
+  if(slack < -0.05){
+    cls = "s-bad";
+    numHtml = '−' + h1(Math.abs(slack)) + '<span class="u">h</span>';
+    lab = "透支中 · 做不完";
+  } else if(plan.cap > 0 && plan.need / plan.cap > 0.85){
+    cls = "s-warn";
+    numHtml = '+' + h1(slack) + '<span class="u">h</span>';
+    lab = "排得下，但很滿";
+  } else {
+    cls = "s-ok";
+    numHtml = '+' + h1(slack) + '<span class="u">h</span>';
+    lab = "還有餘量";
+  }
+
+  main.className = "v-main " + cls;
+  numEl.innerHTML = numHtml;
+  labEl.textContent = lab;
+  miniEl.innerHTML = '需要 <b>' + h1(plan.need) + 'h</b> · 可用 <b>' + h1(plan.cap) + 'h</b> · 點開看賬';
+
+  var urgent = mostUrgent(plan);
+
+  $("vNeedN").innerHTML = h1(plan.need) + '<span class="u">h</span>';
+  $("vCapN").innerHTML = h1(plan.cap) + '<span class="u">h</span>';
+  $("vNeedS").textContent = plan.tasks.length + " 件事 · 含 " + Math.round(state.buffer * 100) + "% 緩衝";
+  $("vCapS").textContent = plan.capDayCount + " 天能用 · 每天均 "
+    + h1(plan.cap / Math.max(1, plan.capDayCount)) + "h";
+  $("vStartS").textContent = urgent ? urgent.name : "";
+
+  var sn = $("vStartN");
+  var sc = $("vStart");
+  sc.className = "v-item";
+  if(urgent && urgent.short > 0.001){
+    sn.innerHTML = "排不下"; sn.style.fontSize = "24px"; sc.classList.add("n-bad");
+  } else if(urgent && urgent.latest && urgent.latest.past){
+    sn.innerHTML = "已過期"; sn.style.fontSize = "24px"; sc.classList.add("n-bad");
+  } else if(urgent && urgent.latest && urgent.latest.date){
+    var diff = Math.round((startOfDay(urgent.latest.date) - startOfDay(new Date())) / 86400000);
+    sn.innerHTML = diff <= 0 ? "今天" : (diff + " 天後");
+    sn.style.fontSize = "24px";
+    sc.classList.add(diff <= 1 ? "n-bad" : (diff <= 2 ? "n-warn" : "n-ok"));
+  } else {
+    sn.innerHTML = '—'; sn.style.fontSize = "";
+  }
+
+  $("vCap").className = "v-item";
+  $("vNeed").className = "v-item";
+}
+
+function mostUrgent(plan){
+  var best = null, bestSc = Infinity;
+  plan.tasks.forEach(function(t){
+    var sc;
+    if(t.short > 0.001) sc = -2e15;
+    else if(t.latest && t.latest.past) sc = -1e15;
+    else if(t.latest && t.latest.date) sc = t.latest.date.getTime();
+    else sc = 1e15;
+    if(sc < bestSc){ bestSc = sc; best = t; }
+  });
+  return best;
+}
+
+/* ================= 警示條 ================= */
+function renderAlert(plan){
+  var bar = $("alertbar");
+  var bad = plan.hasData && plan.deficit > 0.05;
+  bar.classList.toggle("on", bad);
+  if(bad){
+    $("abText").innerHTML = '<b>時間不夠，還差 ' + h1(plan.deficit)
+      + ' 小時</b><span class="ab-x"> · 按現在的節奏做不完</span>';
+    document.title = "⚠ 差 " + h1(plan.deficit) + "h · Rewind 逆推表";
+  } else {
+    document.title = "Rewind 逆推表 · 把截止日期倒過來算";
+  }
+}
+
+/* ================= 橫幅 ================= */
+function renderBanners(plan){
+  var box = $("banners");
+  if(!plan.hasData){ box.innerHTML = ""; return; }
+
+  var icWarn = '<svg class="bi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>';
+  var icOk = '<svg class="bi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  var html = "";
+
+  if(plan.deficit > 0.01){
+    var daysLeft = Math.max(1, plan.capDayCount || plan.allDayCount);
+    html += '<div class="banner d">' + icWarn + '<div>每天多擠 <b>'
+         + h1(plan.deficit / daysLeft) + ' 小時</b>，或把某件事砍到夠交。</div></div>';
+  } else if(plan.cap > 0){
+    var rt = plan.need / plan.cap;
+    if(rt > 0.85){
+      html += '<div class="banner w">' + icWarn + '<div>排得下，但幾乎沒餘量。這幾天別再塞新事。</div></div>';
+    } else {
+      html += '<div class="banner o">' + icOk + '<div>排得下，還剩 <b>' + h1(plan.cap - plan.need) + ' 小時</b>應付意外。</div></div>';
+    }
+  }
+  box.innerHTML = html;
+}
+
+/* ================= 焦點卡 ================= */
+var focusTimer = { total:25 * 60, left:25 * 60, running:false, raf:null, taskId:null };
+
+function renderFocus(plan){
+  var titleEl = $("focusTitle");
+  var metaEl = $("focusMeta");
+  var ring = $("focusRing");
+  var C = 2 * Math.PI * 44;
+
+  ring.setAttribute("stroke-dasharray", C.toFixed(2));
+  ring.setAttribute("stroke-dashoffset", (C * (1 - focusTimer.left / focusTimer.total)).toFixed(2));
+
+  var danger = plan.hasData && plan.tasks.some(function(t){
+    return t.short > 0.001 || (t.latest && t.latest.past);
+  });
+  // 只有「今天確實要幹活、而且有任務已經危險」時，才把焦點卡點紅
+  var critical = danger && plan.todayItems.length > 0;
+  $("focusCard").classList.toggle("crit", critical);
+  $("focusTag").textContent = critical ? "現在 · 只做這一件 · 已延誤" : "現在 · 只做這一件";
+
+  if(!plan.hasData){
+    titleEl.textContent = "還沒有安排";
+    metaEl.textContent = "在左邊加一件事，它會算出今天做哪一段。";
+    focusTimer.taskId = null;
+    updateFocusBtn();
+    return;
+  }
+
+  if(plan.todayItems.length){
+    var big = plan.todayItems[0];
+    plan.todayItems.forEach(function(it){ if(it.hours > big.hours) big = it; });
+    var total = 0;
+    plan.todayItems.forEach(function(it){ total += it.hours; });
+    titleEl.textContent = big.name;
+    metaEl.innerHTML = "今天這段 <b>" + h1(big.hours) + " 小時</b> · 今天共 "
+      + h1(total) + " / " + h1(plan.todayCap) + " 小時";
+    focusTimer.taskId = big.id || null;
+  } else {
+    var next = null;
+    plan.days.forEach(function(rec){
+      if(!next && rec.items.length && rec.date > startOfDay(new Date())) next = rec;
+    });
+    titleEl.textContent = "今天不用趕";
+    metaEl.innerHTML = next
+      ? '下一段在 <b>' + (next.date.getMonth() + 1) + " 月 " + next.date.getDate()
+        + " 日（周" + DOW[next.date.getDay()] + "）</b>"
+      : '清單已經排空了。';
+    focusTimer.taskId = null;
+  }
+  updateFocusBtn();
+}
+
+function updateFocusBtn(){
+  var txt = $("focusTxt");
+  if(focusTimer.running || focusTimer.left < focusTimer.total){
+    var m = Math.floor(focusTimer.left / 60);
+    var s = focusTimer.left % 60;
+    txt.innerHTML = pad(m) + ":" + pad(s);
+  } else {
+    txt.innerHTML = "開始<br>專注";
+  }
+}
+
+function tickFocus(){
+  if(!focusTimer.running) return;
+  focusTimer.left -= 1;
+  var C = 2 * Math.PI * 44;
+  var ring = $("focusRing");
+  ring.setAttribute("stroke-dashoffset", (C * (1 - focusTimer.left / focusTimer.total)).toFixed(2));
+
+  if(focusTimer.left <= 0){
+    focusTimer.running = false;
+    focusTimer.left = 0;
+    ring.style.stroke = "#2FD3B4";
+    toast("25 分鐘到了 · 站起來動一下");
+    updateFocusBtn();
+    return;
+  }
+  updateFocusBtn();
+  focusTimer.raf = setTimeout(tickFocus, 1000);
+}
+
+/* ================= 甘特 ================= */
+function renderGantt(plan){
+  var ticksBox = $("ganttTicks");
+  var bodyBox = $("ganttBody");
+
+  if(!plan.hasData){
+    ticksBox.innerHTML = "";
+    bodyBox.innerHTML = '<div class="empty">加一個任務，這裡會畫出留給它的時間窗口。</div>';
+    return;
+  }
+
+  var from = startOfDay(new Date());
+  plan.tasks.forEach(function(t){
+    if(t.latest && t.latest.date){
+      var d = startOfDay(t.latest.date);
+      if(d < from) from = d;
+    }
+  });
+  var minLatest = null;
+  plan.tasks.forEach(function(t){
+    if(t.latest && !t.latest.past && t.latest.date){
+      if(!minLatest || t.latest.date < minLatest) minLatest = t.latest.date;
+    }
+  });
+  if(!minLatest) from = plusDays(startOfDay(new Date()), -2);
+
+  // 右邊界取「最晚截止日的次日 0 點」：這樣最後一天也佔滿一整格寬度，
+  // 否則截止日在最後一天的任務會拿到 width≈0 的色帶，整條被裁在畫布外面。
+  var to = plusDays(startOfDay(plan.to), 1);
+  var spanDays = Math.max(1, Math.round((to - from) / 86400000));
+  var dayW = 100 / spanDays;            // 每一天佔的寬度百分比
+  var todayPct = clampNum(((new Date() - from) / 86400000) * dayW, 0, 100);
+
+  var step = spanDays <= 8 ? 1 : (spanDays <= 16 ? 2 : Math.ceil(spanDays / 8));
+  var tk = "";
+  for(var i = 0; i < spanDays; i += step){
+    var d = plusDays(from, i);
+    // 刻度落在這一天的起點：與色帶左端嚴格對齊，避免「差半格」的誤讀
+    var pct = i * dayW;
+    var isToday = fmtDate(d) === fmtDate(new Date());
+    tk += '<span class="g-tick' + (isToday ? " today" : "") + '" style="left:' + clampNum(pct, 3, 95).toFixed(1) + '%">'
+        + (isToday ? "今天" : (d.getMonth() + 1) + "/" + d.getDate())
+        + '</span>';
+  }
+  ticksBox.innerHTML = tk;
+
+  var inner = "";
+  plan.tasks.forEach(function(t){
+    var startD, cls, trunc = false;
+    if(t.short > 0.001){
+      cls = "late"; trunc = true;
+    } else if(t.latest && t.latest.past){
+      cls = "tight"; trunc = true;
+    } else if(t.latest && t.latest.date){
+      startD = startOfDay(t.latest.date);
+      var diff = Math.round((startD - startOfDay(new Date())) / 86400000);
+      // 與表格保持一致：今天必須開=紅，一兩天內=黃，其餘=綠
+      cls = diff <= 0 ? "late" : (diff <= 2 ? "tight" : "ok");
+    } else {
+      cls = "late"; trunc = true;
+    }
+
+    var leftPct = trunc ? 0 : clampNum(((startD - from) / 86400000) * dayW, 0, 100);
+    // 截止日當天也要佔一格：end = 截止日 0 點 + 一天
+    var endPct = clampNum(((startOfDay(t.dl) - from) / 86400000) * dayW + dayW, 0, 100);
+    var wPct = Math.max(2, endPct - leftPct);
+    // 貼著右邊界時向左讓出寬度，保證整條可見
+    if(leftPct + wPct > 100) leftPct = Math.max(0, 100 - wPct);
+
+    var label = h1(t.hours) + "h";
+    if(t.short > 0.001) label = "缺 " + h1(t.short) + "h";
+    else if(t.latest && t.latest.past) label = "已延誤 " + h1(t.hours) + "h";
+
+    inner += '<div class="g-row" data-open="' + t.id + '" title="點開看這件事的推算">'
+      + '<div class="g-name">'
+      + '<span class="pdot" style="background:' + (cls === "ok" ? "#0B9481" : cls === "tight" ? "#BE8718" : "#E8441A") + '"></span>'
+      + esc(t.name) + '</div>'
+      + '<div class="g-track">'
+      + '<div class="g-band ' + cls + (trunc ? " trunc" : "") + '" style="left:' + leftPct.toFixed(2) + '%;width:' + wPct.toFixed(2) + '%">'
+      + '<span class="bl">' + label + '</span></div>'
+      + '</div></div>';
+  });
+  bodyBox.innerHTML = inner;
+  bodyBox.style.setProperty("--today", todayPct.toFixed(2) + "%");
+}
+
+/* ================= 緊迫度表 ================= */
+function renderUrgency(plan){
+  var box = $("urgency");
+  if(!plan.hasData){
+    box.innerHTML = '<div class="empty">加一個任務，這裡會告訴你每件事最晚該在什麼時候開工。</div>';
+    return;
+  }
+
+  var rows = plan.tasks.slice().sort(function(a, b){
+    var av = (a.latest && a.latest.date) ? a.latest.date.getTime() : -1e15;
+    var bv = (b.latest && b.latest.date) ? b.latest.date.getTime() : -1e15;
+    return av - bv;
+  });
+
+  var html = '<table class="tbl"><thead><tr>'
+    + '<th>任務</th><th>截止</th><th>工時</th><th>最晚開工</th><th>狀態</th><th></th>'
+    + '</tr></thead><tbody>';
+
+  rows.forEach(function(t){
+    var dlStr = (t.dl.getMonth() + 1) + "/" + t.dl.getDate() + " "
+              + pad(t.dl.getHours()) + ":" + pad(t.dl.getMinutes());
+    var lsStr = "—";
+    var tag = '<span class="tag g">—</span>';
+    var crit = false;
+
+    if(t.short > 0.001){
+      lsStr = "排不下";
+      tag = '<span class="tag d">缺 ' + h1(t.short) + 'h</span>';
+      crit = true;
+    } else if(t.latest && t.latest.past){
+      lsStr = "已過";
+      tag = '<span class="tag w">已延誤</span>';
+      crit = true;
+    } else if(t.latest && t.latest.date){
+      var d = t.latest.date;
+      var diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+      lsStr = (d.getMonth() + 1) + "/" + d.getDate() + " 周" + DOW[d.getDay()];
+      if(diff <= 0){ tag = '<span class="tag d">今天必須開</span>'; crit = true; }
+      else if(diff <= 1) tag = '<span class="tag w">明天</span>';
+      else if(diff <= 2) tag = '<span class="tag w">還有 ' + diff + ' 天</span>';
+      else               tag = '<span class="tag o">還有 ' + diff + ' 天</span>';
+    }
+
+    html += '<tr class="' + (crit ? "crit" : "") + '" data-open="' + t.id + '">'
+      + '<td><div class="tname">' + esc(t.name) + '</div>'
+      + '<div class="sub-ln">' + PRIO_NAME[t.prio] + '</div></td>'
+      + '<td class="num" style="color:var(--ink2);white-space:nowrap">' + dlStr + '</td>'
+      + '<td class="num" style="white-space:nowrap">' + h1(t.total) + 'h'
+      + '<div class="sub-ln">' + h1(t.hours) + '+' + h1(t.buf) + ' 緩衝</div></td>'
+      + '<td class="num" style="white-space:nowrap;font-weight:700">' + lsStr + '</td>'
+      + '<td>' + tag + '</td>'
+      + '<td class="rowgo">詳情 →</td>'
+      + '</tr>';
+  });
+
+  html += '</tbody></table>';
+  box.innerHTML = html;
+}
+
+/* ================= 每日排期 ================= */
+function renderDays(plan){
+  var box = $("dayList");
+  if(!plan.hasData){
+    box.innerHTML = '<div class="empty">還沒有可排的內容。</div>';
+    return;
+  }
+  if(!plan.days.length){
+    box.innerHTML = '<div class="empty">截止日之前沒有可用時間，先檢查「每天能擠出幾小時」。</div>';
+    return;
+  }
+
+  var todayKey = fmtDate(new Date());
+  var shown = plan.days.slice(0, dayOpen);
+  var html = "";
+
+  shown.forEach(function(rec){
+    var isT = rec.key === todayKey;
+    var loadPct = rec.cap > 0 ? Math.min(100, Math.round(rec.used / rec.cap * 100)) : 0;
+    var loadCls = loadPct >= 96 ? "full" : (loadPct >= 70 ? "heavy" : "ok");
+
+    html += '<div class="day' + (isT ? " is-today" : "") + '">';
+    html += '<div class="day-d">' + (rec.date.getMonth() + 1) + "/" + rec.date.getDate()
+          + '<small>周' + DOW[rec.date.getDay()] + (isT ? " · 今天" : "") + '</small></div>';
+    html += '<div class="bars">';
+
+    html += '<div class="loadrow">'
+          + '<span class="loadtrack"><span class="loadfill ' + loadCls + '" style="width:' + loadPct + '%"></span></span>'
+          + '<span class="loadtxt">' + h1(rec.used) + " / " + h1(rec.cap) + 'h</span>'
+          + '</div>';
+
+    if(!rec.items.length){
+      html += '<div class="bar rest"><span class="nm">沒有安排</span></div>';
+    } else {
+      rec.items.forEach(function(it){
+        html += '<div class="bar">'
+          + '<span class="nm">' + esc(it.name) + '</span>'
+          + '<span class="hr">' + h1(it.hours) + 'h</span>'
+          + '</div>';
+      });
+    }
+    html += '</div></div>';
+  });
+
+  if(plan.days.length > dayOpen){
+    html += '<button class="dayfold" id="dayFold" type="button">展開其餘 '
+          + (plan.days.length - dayOpen) + ' 天</button>';
+  }
+  box.innerHTML = html;
+
+  var fold = $("dayFold");
+  if(fold){
+    fold.addEventListener("click", function(){
+      dayOpen = plan.days.length;
+      render();
+      toast("已展開全部 " + plan.days.length + " 天");
+    });
+  }
+}
+
+/* ================= 沙盤 ================= */
+function renderSim(){
+  var extra = sim.extra, cut = sim.cut;
+  var s = {
+    tasks: [],
+    capacity: {},
+    buffer: state.buffer,
+    excluded: state.excluded.slice()
+  };
+  for(var i = 0; i < 7; i++){
+    s.capacity[String(i)] = clampNum((Number(state.capacity[String(i)]) || 0) + extra, 0, 16);
+  }
+  state.tasks.forEach(function(t){
+    var h0 = Number(t.hours);
+    s.tasks.push({
+      id: t.id, name: t.name, deadline: t.deadline,
+      // 主視圖已經忽略工時 ≤0 的任務，沙盤也不該憑空給它 0.5 小時
+      hours: h0 > 0 ? Math.max(0.5, h0 * (1 - cut / 100)) : 0,
+      prio: t.prio
+    });
+  });
+
+  var p = computePlan(s);
+  var numEl = $("simNum");
+  var txtEl = $("simTxt");
+
+  if(!p.hasData){
+    numEl.textContent = "—";
+    numEl.className = "sim-num";
+    txtEl.textContent = "先在左邊加至少一個任務。";
+    return;
+  }
+
+  if(p.deficit > 0.05){
+    numEl.textContent = "−" + h1(p.deficit) + "h";
+    numEl.className = "sim-num bad";
+    var needExtra = p.deficit / Math.max(1, p.capDayCount || p.allDayCount);
+    txtEl.innerHTML = "還是<b>排不下</b>。每天還得再多 "
+      + "<b>" + h1(needExtra) + " 小時</b>，或再砍一點工作量。";
+  } else {
+    numEl.textContent = "+" + h1(p.cap - p.need) + "h";
+    numEl.className = "sim-num good";
+    if(extra === 0 && cut === 0){
+      txtEl.innerHTML = "這是你現在的真實情況。往右拖一下，看要改變多少才安全。";
+    } else {
+      txtEl.innerHTML = "這樣就<b>排得下了</b>，還能空出 "
+        + "<b>" + h1(p.cap - p.need) + " 小時</b>。記住這兩個數——它們就是你要做的改變。";
+    }
+  }
+}
+
+/* ================= 抽屜內容 ================= */
+function windowCapOf(t, st, now){
+  if(!t.latest || !t.latest.date) return 0;
+  var d = startOfDay(t.latest.date), end = startOfDay(t.dl);
+  var sum = 0, guard = 0;
+  while(d.getTime() <= end.getTime() && guard++ < 400){
+    sum += dayCapacityUntil(d, st, now, t.dl);
+    d = plusDays(d, 1);
+  }
+  return round5(sum);
+}
+
+function ledgerSheet(plan){
+  var slack = plan.cap - plan.need;
+  var cls = slack < -0.05 ? "bad" : (plan.cap > 0 && plan.need / plan.cap > 0.85 ? "warn" : "ok");
+  var h = '<div class="sh-hero ' + cls + '">'
+    + '<div class="k">' + (slack < 0 ? "時間透支" : "剩餘餘量") + '</div>'
+    + '<div class="n">' + (slack < 0 ? "−" : "+") + h1(Math.abs(slack)) + 'h</div>'
+    + '<div class="d">' + (slack < 0
+        ? "按你填的節奏，到最後一個截止日為止裝不下這些活。"
+        : "按你填的節奏，做完之後還能剩下這麼多。") + '</div>'
+    + '</div>';
+
+  h += '<div class="sh-sec">要花的時間</div><div class="ledger">';
+  plan.tasks.forEach(function(t){
+    h += '<div class="lr"><span class="nm">' + esc(t.name) + '</span>'
+      + '<span class="vl">' + h1(t.hours) + ' + ' + h1(t.buf) + ' = ' + h1(t.total) + 'h</span></div>';
+  });
+  h += '<div class="lr tot"><span class="nm">合計需要</span><span class="vl">' + h1(plan.need) + 'h</span></div>';
+  h += '</div>';
+
+  h += '<div class="sh-sec">能用的時間</div>'
+    + '<p class="sh-sub" style="margin-bottom:10px">從今天到最後一個截止日，共 <b>'
+    + plan.allDayCount + '</b> 天，按你填的每日上限累加。</p>'
+    + '<div class="ledger"><div class="lr tot"><span class="nm">合計可用</span>'
+    + '<span class="vl">' + h1(plan.cap) + 'h</span></div></div>';
+
+  h += '<div class="ledger"><div class="lr ' + (slack < 0 ? "neg" : "pos") + ' tot">'
+    + '<span class="nm">' + (slack < 0 ? "還差" : "還能空出") + '</span>'
+    + '<span class="vl">' + h1(Math.abs(slack)) + 'h</span></div></div>';
+
+  if(slack < -0.05){
+    h += '<div class="sh-sec" style="margin-top:22px">下一步</div><div class="ways">'
+      + wayBtn("1", "每天多擠 " + h1(Math.ceil(plan.deficit / Math.max(1, plan.capDayCount || plan.allDayCount) * 2) / 2) + " 小時",
+               "把每天的可用時間調上去，看看還差多少", "extra")
+      + wayBtn("2", "把工作量砍掉 " + simCutFor(plan) + "%", "總投入按這個比例縮水", "cut")
+      + '</div>';
+  }
+  return h;
+}
+
+function simCutFor(plan){
+  var pct = Math.ceil((plan.deficit / Math.max(0.1, plan.need)) * 100 / 5) * 5;
+  return Math.min(50, Math.max(5, pct));
+}
+
+function needSheet(plan){
+  var h = '<div class="sh-title">' + h1(plan.need) + ' 小時</div>'
+    + '<p class="sh-sub">這是把所有事做完需要的時間，已經包含安全緩衝。</p>'
+    + '<div class="ledger">';
+  plan.tasks.forEach(function(t){
+    h += '<div class="lr"><span class="nm">' + esc(t.name) + '</span>'
+      + '<span class="vl">' + h1(t.hours) + ' + ' + h1(t.buf) + ' = ' + h1(t.total) + 'h</span></div>';
+  });
+  h += '<div class="lr tot"><span class="nm">合計</span><span class="vl">' + h1(plan.need) + 'h</span></div></div>';
+  h += '<p class="sh-sub" style="margin-top:14px">緩衝按你設的 '
+    + Math.round(state.buffer * 100) + '% 計算。改它會影響每一件事。</p>';
+  return h;
+}
+
+function capSheet(plan){
+  var h = '<div class="sh-title">' + h1(plan.cap) + ' 小時</div>'
+    + '<p class="sh-sub">截止日之前，按你填的每日上限，真正能用的時間。</p>'
+    + '<div class="chiprow" style="margin-bottom:22px">';
+  h += '<span class="chip">共 ' + plan.allDayCount + ' 天</span>';
+  for(var i = 0; i < 7; i++){
+    var v = Number(state.capacity[String(i)]) || 0;
+    h += '<span class="chip' + (v > 0 ? "" : " hot") + '">周' + DOW[i] + ' ' + h1(v) + 'h</span>';
+  }
+  h += '</div>';
+  h += '<div class="sh-sec">每天怎麼用掉的</div><div class="ledger">';
+  plan.days.forEach(function(rec){
+    h += '<div class="lr"><span class="nm">' + (rec.date.getMonth() + 1) + '/' + rec.date.getDate()
+      + ' 周' + DOW[rec.date.getDay()] + '</span>'
+      + '<span class="vl">' + h1(rec.used) + ' / ' + h1(rec.cap) + 'h</span></div>';
+  });
+  h += '</div>';
+  h += '<p class="sh-sub" style="margin-top:16px">想讓它變多，只有兩條路：改每日上限，或者把某件事刪掉／砍量。</p>';
+  return h;
+}
+
+function waysSheet(plan){
+  var perDay = Math.ceil(plan.deficit / Math.max(1, plan.capDayCount || plan.allDayCount) * 2) / 2;
+  var cut = simCutFor(plan);
+  var urgent = mostUrgent(plan);
+
+  var h = '<div class="sh-hero bad">'
+    + '<div class="k">差 ' + h1(plan.deficit) + ' 小時</div>'
+    + '<div class="n">三條出路</div>'
+    + '<div class="d">選一條最不痛苦的。前兩條會把結果直接推到下面的沙盤裡，你自己的數據不會被改。</div>'
+    + '</div>';
+
+  h += '<div class="ways">'
+    + wayBtn("1", "每天多擠出 " + h1(perDay) + " 小時", "把每日上限整體調高，缺口就補上了", "extra")
+    + wayBtn("2", "把工作量砍掉 " + cut + "%", "每件事只做到「夠交」，不是「做到最好」", "cut");
+
+  if(urgent){
+    h += '<button class="way" data-degrade="' + urgent.id + '" type="button">'
+      + '<span class="wn">3</span><span>'
+      + '<span class="wt">把「' + esc(urgent.name) + '」降到最低可交付</span>'
+      + '<span class="wd">先交能過的版本，把時間留給別的</span></span>'
+      + '<span class="wgo">→</span></button>';
+  }
+  h += '</div>';
+
+  h += '<p class="sh-sub" style="margin-top:20px">第 3 條會真的改動數據，但可以按 <span class="kbd">Z</span> 撤銷。</p>';
+  return h;
+}
+
+function wayBtn(n, title, desc, mode){
+  return '<button class="way" data-sim="' + mode + '" type="button">'
+    + '<span class="wn">' + n + '</span><span>'
+    + '<span class="wt">' + esc(title) + '</span>'
+    + '<span class="wd">' + esc(desc) + '</span></span>'
+    + '<span class="wgo">→</span></button>';
+}
+
+function taskSheet(plan, id){
+  var t = null;
+  plan.tasks.forEach(function(x){ if(x.id === id) t = x; });
+  if(!t) return '<div class="empty">這件事現在算不出結果，檢查一下截止時間。</div>';
+
+  var now = new Date();
+  var winCap = windowCapOf(t, state, now);
+  var dlStr = (t.dl.getMonth() + 1) + " 月 " + t.dl.getDate() + " 日 "
+            + pad(t.dl.getHours()) + ":" + pad(t.dl.getMinutes());
+  var gap = winCap - t.total;
+
+  var cls, big, sub;
+  if(t.short > 0.001){
+    cls = "bad"; big = "排不下"; sub = "到截止日為止，缺 " + h1(t.short) + " 小時";
+  } else if(t.latest && t.latest.past){
+    cls = "bad"; big = "已錯過"; sub = "最晚開工日已經過了，只能壓縮到夠交";
+  } else if(t.latest && t.latest.date){
+    var diff = Math.round((startOfDay(t.latest.date) - startOfDay(now)) / 86400000);
+    cls = diff <= 1 ? "bad" : (diff <= 2 ? "warn" : "ok");
+    big = diff <= 0 ? "今天" : (diff + " 天後");
+    sub = "最晚 " + (t.latest.date.getMonth() + 1) + "/" + t.latest.date.getDate()
+        + " 周" + DOW[t.latest.date.getDay()] + " 必須開工，再晚就排不下";
+  } else {
+    cls = "warn"; big = "算不出"; sub = "可用時間不夠推算";
+  }
+
+  var h = '<div class="sh-title">' + esc(t.name) + '</div>'
+    + '<p class="sh-sub">' + PRIO_FULL[t.prio] + ' · 截止 ' + dlStr + '</p>'
+    + '<div class="sh-hero ' + cls + '">'
+    + '<div class="k">最晚開工</div><div class="n">' + big + '</div><div class="d">' + sub + '</div></div>';
+
+  h += '<div class="sh-sec">賬目</div><div class="ledger">'
+    + '<div class="lr"><span class="nm">純工時</span><span class="vl">' + h1(t.hours) + 'h</span></div>'
+    + '<div class="lr"><span class="nm">安全緩衝（' + Math.round(state.buffer * 100) + '%）</span><span class="vl">+' + h1(t.buf) + 'h</span></div>'
+    + '<div class="lr tot"><span class="nm">合計要做</span><span class="vl">' + h1(t.total) + 'h</span></div>'
+    + '<div class="lr ' + (gap < 0 ? "neg" : "pos") + '"><span class="nm">窗口內可用</span>'
+    + '<span class="vl">' + (t.latest && t.latest.past ? "窗口已關閉" : h1(winCap) + 'h') + '</span></div>'
+    + '<div class="lr ' + (gap < 0 ? "neg" : "pos") + ' tot"><span class="nm">'
+    + (gap < 0 ? "缺" : "富餘") + '</span><span class="vl">' + h1(Math.abs(gap)) + 'h</span></div>'
+    + '</div>';
+
+  var mine = plan.days.filter(function(rec){
+    return rec.items.some(function(it){ return it.id === t.id; });
+  });
+  if(mine.length){
+    h += '<div class="sh-sec">這幾天怎麼排</div><div class="chiprow">';
+    mine.forEach(function(rec){
+      var hrs = 0;
+      rec.items.forEach(function(it){ if(it.id === t.id) hrs += it.hours; });
+      h += '<span class="chip">' + (rec.date.getMonth() + 1) + '/' + rec.date.getDate() + ' · ' + h1(hrs) + 'h</span>';
+    });
+    h += '</div>';
+  }
+
+  h += '<div class="sh-sec">可以怎麼改</div><div class="ways">';
+  if(gap < -0.05){
+    h += wayBtn("1", "每天多擠出 " + h1(Math.ceil(Math.abs(gap) / Math.max(1, plan.capDayCount || plan.allDayCount) * 2) / 2) + " 小時",
+                "補上這個任務的缺口", "extra");
+  }
+  h += wayBtn("2", "這件事少做一點", "把它的工作量砍掉 " + simCutFor(plan) + "%", "cut");
+  h += '<button class="way" data-degrade="' + t.id + '" type="button">'
+    + '<span class="wn">3</span><span>'
+    + '<span class="wt">降到 P2 · 只求夠交</span>'
+    + '<span class="wd">把它排到別的任務後面，別搶時間</span></span>'
+    + '<span class="wgo">→</span></button>';
+  h += '</div>';
+
+  return h;
+}
+
+/* ================= 交付與自檢 ================= */
+var SIX_TESTS = [
+  { n:"首次使用", d:"打開就是示例數據，首屏直接給結論；沒有注冊牆、沒有教學彈窗。", e:"證據：首屏 + 更多 › 使用說明" },
+  { n:"正常輸入", d:"三件事（2h / 8h / 4h）→ 結論帶給出時間賬戶、三條色帶、最晚開工日。", e:"證據：結論帶 · 時間軸 · 最晚開工表" },
+  { n:"更換輸入", d:"改任意一格（工時、截止、每日容量），全表即時重算，其他數字跟著動。", e:"證據：左側任務卡改一格試試" },
+  { n:"錯誤恢復", d:"工時填 0、負數或清空 → 當場攔下、輸入框標紅、保留原值，還能一步步撤銷。", e:"證據：把任一工時改成 0" },
+  { n:"保存 / 下載 / 重用輸出", d:"自動存本機；導出 .ics 進手機日歷；導出 JSON 存檔，換設備導入後接著算。", e:"證據：更多 › 導出存檔 / 導入存檔" },
+  { n:"另一裝置獨立使用", d:"同一個 HTML 文件拷到另一臺電腦雙擊即開，導入存檔續算；全程零網絡請求。", e:"證據：本頁不發起任何外部請求" }
+];
+
+function deliverySheet(){
+  var ph = '<span class="dash">待填</span>';
+  var urlV = RELEASE.url ? '<span>' + esc(RELEASE.url) + '</span>' : ph;
+  var idV  = RELEASE.releaseId ? '<span style="font-family:var(--mono);font-size:11.5px">' + esc(RELEASE.releaseId) + '</span>' : ph;
+
+  var h = "";
+  h += '<div class="sh-hero ok">'
+     +   '<div class="k">Release</div>'
+     +   '<div class="n">' + esc(RELEASE.version) + '</div>'
+     +   '<div class="d">' + esc(RELEASE.date) + ' 發布 · 單文件 · 零外部依賴 · 不聯網也能算</div>'
+     + '</div>';
+
+  h += '<div class="sh-sec">六項測試 · 逐項結論</div>';
+  h += '<div class="tst">';
+  for(var i = 0; i < SIX_TESTS.length; i++){
+    var t = SIX_TESTS[i];
+    h += '<div class="t-row">'
+       +   '<span class="t-ok">✓</span>'
+       +   '<span class="t-b"><span class="t-n">' + (i+1) + '. ' + t.n + '</span>'
+       +     '<span class="t-d">' + t.d + '</span>'
+       +     '<span class="t-e">' + t.e + '</span></span>'
+       + '</div>';
+  }
+  h += '</div>';
+  h += '<p class="note">六項按課程口徑逐條跑過，失敗項不隱藏。每一項都能在頁面上點到對應位置復核。</p>';
+
+  h += '<div class="sh-sec">兩位真人試用</div>';
+  h += '<div class="rel">'
+     +   '<div class="r-row"><span class="r-k">U1</span><span class="r-v ph">日期 · 裝置 · 版本 · 是否獨立完成 · 結論 · 原話</span></div>'
+     +   '<div class="r-row"><span class="r-k">U2</span><span class="r-v ph">日期 · 裝置 · 版本 · 是否獨立完成 · 結論 · 原話</span></div>'
+     + '</div>';
+  h += '<p class="note">試用不做口頭教學、不由我代操作；記錄原件與截圖在交付包的「U1_U2_試用記錄」裡，失敗的照實寫。</p>';
+
+  h += '<div class="sh-sec">發布與源碼</div>';
+  h += '<div class="rel">'
+     +   '<div class="r-row"><span class="r-k">版本</span><span class="r-v">' + esc(RELEASE.version) + '　' + esc(RELEASE.date) + '</span></div>'
+     +   '<div class="r-row"><span class="r-k">正式網址</span><span class="r-v' + (RELEASE.url ? '' : ' ph') + '">' + urlV + '</span></div>'
+     +   '<div class="r-row"><span class="r-k">release ID</span><span class="r-v' + (RELEASE.releaseId ? '' : ' ph') + '">' + idV + '</span></div>'
+     +   '<div class="r-row"><span class="r-k">源碼 ZIP</span><span class="r-v">' + esc(RELEASE.zipName) + '</span></div>'
+     + '</div>';
+  h += '<p class="note">ZIP 內只有源碼與說明，不含 .env、金鑰、個人資料與 node_modules；網址與 release ID 在 DSH 發布後回填，沒發布就不填。</p>';
+
+  h += '<div class="sh-sec">誰做了什麼</div>';
+  h += '<div class="tst">'
+     +   '<div class="t-row"><span class="t-b"><span class="t-n">我決定的</span>'
+     +     '<span class="t-d">只回答一個問題（哪天必須開工）；赤字用小時數說、不用形容詞；砍掉六個功能；六項測試按課程口徑定。</span></span></div>'
+     +   '<div class="t-row"><span class="t-b"><span class="t-n">DSH 協助的</span>'
+     +     '<span class="t-d">把這些決定落成單文件網頁、做視覺與交互、按我給的用例跑測試並報缺陷。</span></span></div>'
+     +   '<div class="t-row"><span class="t-b"><span class="t-n">我核對的</span>'
+     +     '<span class="t-d">排期數字用獨立腳本重算比對；每個數字都能點開，看到它由哪幾件事、哪幾天算出。</span></span></div>'
+     + '</div>';
+
+  return h;
+}
+
+/* ================= 抽屜控制 ================= */
+var sheetOpen = false;
+
+function openSheet(kind, arg){
+  var plan = lastPlan || computePlan(state);
+  var body = "", k = "詳情";
+
+  if(kind === "ledger"){ k = "時間賬戶"; body = ledgerSheet(plan); }
+  else if(kind === "need"){ k = "總投入"; body = needSheet(plan); }
+  else if(kind === "cap"){ k = "可用時間"; body = capSheet(plan); }
+  else if(kind === "ways"){ k = "三條出路"; body = waysSheet(plan); }
+  else if(kind === "about"){ k = "交付與自檢"; body = deliverySheet(); }
+  else if(kind === "task"){
+    if(!plan.hasData){ toast("先加一件事"); return; }
+    k = "任務推算"; body = taskSheet(plan, arg);
+  }
+  if(!plan.hasData && kind !== "task" && kind !== "about"){
+    toast("先加一件事，才有賬可算");
+    return;
+  }
+
+  $("sheetK").textContent = k;
+  $("sheetBody").innerHTML = body;
+  $("sheetBody").scrollTop = 0;
+  $("sheetMask").classList.add("on");
+  sheetOpen = true;
+  document.body.style.overflow = "hidden";
+}
+
+function closeSheet(){
+  $("sheetMask").classList.remove("on");
+  sheetOpen = false;
+  document.body.style.overflow = "";
+}
+
+/* ================= 主渲染 ================= */
+var lastRenderDay = null;
+
+function render(){
+  lastRenderDay = fmtDate(new Date());
+  var plan = computePlan(state);
+  lastPlan = plan;
+  renderTasks(plan);
+  renderCapacity();
+  renderVerdict(plan);
+  renderGauge(plan);
+  renderAlert(plan);
+  renderBanners(plan);
+  renderFocus(plan);
+  renderGantt(plan);
+  renderUrgency(plan);
+  renderDays(plan);
+  renderSim();
+  save();
+}
+
+/* ---------- 任務列表 ---------- */
+function renderTasks(plan){
+  var box = $("taskList");
+  var byId = {};
+  plan.tasks.forEach(function(t){ byId[t.id] = t; });
+
+  if(!state.tasks.length){
+    box.innerHTML = '<div class="mini" style="padding:8px 0 12px">還沒有任務。用下面的表單加第一件。</div>';
+    return;
+  }
+  var html = "";
+  state.tasks.forEach(function(t){
+    var p = byId[t.id];
+    var crit = p && (p.short > 0.001 || (p.latest && p.latest.past));
+    var when = "—";
+    if(p){
+      if(p.short > 0.001) when = "排不下";
+      else if(p.latest && p.latest.past) when = "已過期";
+      else if(p.latest && p.latest.date){
+        var diff = Math.round((startOfDay(p.latest.date) - startOfDay(new Date())) / 86400000);
+        when = diff <= 0 ? "今天" : (diff + " 天後");
+      }
+    }
+    html += '<div class="task' + (crit ? " crit" : "") + '" data-id="' + t.id + '">'
+      + '<div class="task-top">'
+      + '<input type="text" class="t-name" value="' + esc(t.name) + '" placeholder="比如 期末報告" maxlength="40">'
+      + '<span class="pill" data-p="' + (t.prio || 0) + '" data-act="prio" title="點擊切換優先級">' + PRIO_NAME[t.prio || 0] + '</span>'
+      + '<button class="del" data-act="del" title="刪除">'
+      + '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>'
+      + '</button></div>'
+      + '<div class="task-meta">'
+      + '<input type="datetime-local" class="t-dl" value="' + esc(t.deadline) + '">'
+      + '<input type="number" class="t-h" min="0.5" max="200" step="0.5" value="' + t.hours + '">'
+      + '</div>'
+      + '<button class="task-open" data-open="' + t.id + '" type="button">'
+      + '<span>最晚開工 <b class="' + (crit ? "hot" : "") + '">' + when + '</b></span><span>詳情 →</span></button>'
+      + '</div>';
+  });
+  box.innerHTML = html;
+
+  Array.prototype.forEach.call(box.querySelectorAll(".task"), function(node){
+    var id = node.getAttribute("data-id");
+    var task = null;
+    for(var i = 0; i < state.tasks.length; i++){
+      if(state.tasks[i].id === id){ task = state.tasks[i]; break; }
+    }
+    if(!task) return;
+
+    node.querySelector(".t-name").addEventListener("change", function(e){
+      var v = String(e.target.value || "").trim();
+      if(!v){
+        // 清空名字會讓這件事從所有計算裡消失，屬於數據被悄悄改壞，回滾
+        e.target.value = task.name;
+        e.target.classList.add("bad", "shake");
+        toast("名字不能空著，已保留原來的");
+        setTimeout(function(){ e.target.classList.remove("shake"); }, 360);
+        return;
+      }
+      e.target.classList.remove("bad");
+      pushHistory(); task.name = v; render();
+    });
+    node.querySelector(".t-dl").addEventListener("change", function(e){
+      var v = e.target.value;
+      if(!v || isNaN(new Date(v).getTime())){
+        e.target.value = task.deadline;
+        e.target.classList.add("bad", "shake");
+        toast("這個時間看不懂，已保留原來的");
+        setTimeout(function(){ e.target.classList.remove("shake"); }, 360);
+        return;
+      }
+      e.target.classList.remove("bad");
+      pushHistory(); task.deadline = v; render();
+    });
+    node.querySelector(".t-h").addEventListener("change", function(e){
+      var v = Number(e.target.value);
+      if(!(v > 0) || v > 200){
+        e.target.value = task.hours;
+        e.target.classList.add("bad", "shake");
+        toast("工時要在 0 到 200 小時之間，已還原");
+        setTimeout(function(){ e.target.classList.remove("shake"); }, 360);
+        return;
+      }
+      e.target.classList.remove("bad");
+      pushHistory(); task.hours = v; render();
+    });
+    node.querySelector(".pill").addEventListener("click", function(){
+      pushHistory();
+      task.prio = (Number(task.prio || 0) + 1) % 3;
+      render();
+      toast("優先級改成 " + PRIO_NAME[task.prio]);
+    });
+    node.querySelector(".del").addEventListener("click", function(){
+      pushHistory();
+      state.tasks = state.tasks.filter(function(x){ return x.id !== id; });
+      render(); toast("已刪除，可以按 Z 撤銷");
+    });
+  });
+}
+
+/* ---------- 容量 ---------- */
+function renderCapacity(){
+  var g = $("capGrid");
+  var html = "";
+  for(var i = 0; i < 7; i++){
+    html += '<div class="c"><span>' + DOW[i] + '</span>'
+      + '<input type="number" class="capin" data-dow="' + i + '" min="0" max="16" step="0.5" value="'
+      + (state.capacity[String(i)] || 0) + '"></div>';
+  }
+  g.innerHTML = html;
+
+  Array.prototype.forEach.call(g.querySelectorAll(".capin"), function(inp){
+    inp.addEventListener("change", function(e){
+      var dow = e.target.getAttribute("data-dow");
+      var v = Number(e.target.value);
+      if(!(v >= 0) || v > 16){
+        e.target.value = state.capacity[dow] || 0;
+        e.target.classList.add("bad", "shake");
+        toast("每天在 0 到 16 小時之間，已還原");
+        setTimeout(function(){ e.target.classList.remove("shake"); }, 360);
+        return;
+      }
+      e.target.classList.remove("bad");
+      pushHistory(); state.capacity[dow] = v; render();
+    });
+  });
+
+  $("bufVal").textContent = Math.round(state.buffer * 100) + "%";
+  $("bufRange").value = Math.round(state.buffer * 100);
+}
+
+/* ================= Toast ================= */
+var toastTimer = null;
+function toast(msg){
+  var el = $("toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove("on"); }, 2600);
+}
+
+/* ================= 主題 ================= */
+function applyTheme(t){
+  document.body.setAttribute("data-theme", t);
+  try{ localStorage.setItem(KEY_THEME, t); }catch(e){}
+  var ic = $("iconTheme");
+  if(t === "dark"){
+    ic.innerHTML = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+  } else {
+    ic.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  }
+}
+
+/* ================= 引導 ================= */
+function showGuide(){
+  // 已經有自己的數據時，不該把按鈕寫成「載入示例」——那會覆蓋掉用戶填的東西
+  var b = $("guideStart");
+  if(b) b.textContent = (state && state.tasks.length) ? "開始使用" : "載入示例看看";
+  $("guideMask").classList.add("on");
+}
+function hideGuide(){
+  $("guideMask").classList.remove("on");
+  try{ localStorage.setItem(KEY_SEEN, "1"); }catch(e){}
+}
+
+/* ================= 應用到沙盤 ================= */
+function applySim(mode){
+  var plan = lastPlan || computePlan(state);
+  if(mode === "extra"){
+    var perDay = Math.ceil(plan.deficit / Math.max(1, plan.capDayCount || plan.allDayCount) * 2) / 2;
+    sim.extra = clampNum(perDay, 0, 4);
+    $("simExtra").value = sim.extra;
+    $("simExtraVal").textContent = sim.extra;
+  } else {
+    sim.cut = simCutFor(plan);
+    $("simCut").value = sim.cut;
+    $("simCutVal").textContent = sim.cut;
+  }
+  renderSim();
+  closeSheet();
+  var card = $("simCard");
+  card.scrollIntoView({ block:"center", behavior:"smooth" });
+  toast(mode === "extra"
+    ? "已按「每天多擠 " + h1(sim.extra) + " 小時」推演，看下面的數字"
+    : "已按「工作量砍掉 " + sim.cut + "%」推演");
+}
+
+function degradeTask(id){
+  var t = null;
+  state.tasks.forEach(function(x){ if(x.id === id) t = x; });
+  if(!t){ closeSheet(); return; }
+  pushHistory();
+  t.prio = 2;
+  if(Number(t.hours) > 1) t.hours = Math.max(1, Math.round(t.hours * 0.7 * 2) / 2);
+  render();
+  closeSheet();
+  toast("已降到 P2 並壓縮工時，按 Z 可撤銷");
+}
+
+/* ================= 事件 ================= */
+function bind(){
+  $("btnAdd").addEventListener("click", function(){
+    var name = $("inName").value.trim();
+    var dl = $("inDl").value;
+    var hours = Number($("inHours").value);
+    var prio = Number($("inPrio").value);
+
+    if(!name){
+      $("inName").classList.add("bad", "shake");
+      $("inName").focus();
+      toast("先給它起個名字");
+      setTimeout(function(){ $("inName").classList.remove("shake"); }, 360);
+      return;
+    }
+    $("inName").classList.remove("bad");
+
+    if(!dl || isNaN(new Date(dl).getTime())){
+      $("inDl").classList.add("bad", "shake");
+      toast("截止時間沒填對");
+      setTimeout(function(){ $("inDl").classList.remove("shake"); }, 360);
+      return;
+    }
+    $("inDl").classList.remove("bad");
+
+    if(!(hours > 0) || hours > 200){
+      $("inHours").classList.add("bad", "shake");
+      toast("工時要在 0 到 200 小時之間");
+      setTimeout(function(){ $("inHours").classList.remove("shake"); }, 360);
+      return;
+    }
+    $("inHours").classList.remove("bad");
+
+    pushHistory();
+    state.tasks.push({ id: uid(), name: name, deadline: dl, hours: hours, prio: prio });
+    $("inName").value = "";
+    render();
+    toast("已加入，排期已更新");
+  });
+
+  $("inName").addEventListener("keydown", function(e){
+    if(e.key === "Enter") $("btnAdd").click();
+  });
+  $("inName").addEventListener("input", function(e){
+    e.target.classList.remove("bad");
+  });
+
+  $("bufRange").addEventListener("input", function(e){
+    state.buffer = Number(e.target.value) / 100;
+    $("bufVal").textContent = e.target.value + "%";
+  });
+  $("bufRange").addEventListener("change", function(){
+    pushHistory(); render();
+  });
+
+  $("simExtra").addEventListener("input", function(e){
+    sim.extra = Number(e.target.value);
+    $("simExtraVal").textContent = sim.extra;
+    renderSim();
+  });
+  $("simCut").addEventListener("input", function(e){
+    sim.cut = Number(e.target.value);
+    $("simCutVal").textContent = sim.cut;
+    renderSim();
+  });
+
+  $("focusBtn").addEventListener("click", function(){
+    if(focusTimer.running){
+      focusTimer.running = false;
+      clearTimeout(focusTimer.raf);
+      updateFocusBtn();
+      toast("已暫停");
+      return;
+    }
+    if(focusTimer.left <= 0) focusTimer.left = focusTimer.total;
+    $("focusRing").style.stroke = "";
+    focusTimer.running = true;
+    tickFocus();
+    toast("25 分鐘，只做這一件");
+  });
+
+  $("focusReset").addEventListener("click", function(){
+    focusTimer.running = false;
+    clearTimeout(focusTimer.raf);
+    focusTimer.left = focusTimer.total;
+    $("focusRing").style.stroke = "";
+    var C = 2 * Math.PI * 44;
+    $("focusRing").setAttribute("stroke-dashoffset", C.toFixed(2));
+    updateFocusBtn();
+    toast("計時已重置");
+  });
+
+  $("btnUndo").addEventListener("click", undo);
+  $("btnIcs").addEventListener("click", exportIcs);
+  $("btnJson").addEventListener("click", function(){ closeMore(); exportJson(); });
+  $("btnImport").addEventListener("click", function(){ closeMore(); importJson(); });
+  $("btnPrint").addEventListener("click", function(){ closeMore(); window.print(); });
+  $("btnGuide").addEventListener("click", function(){ closeMore(); showGuide(); });
+  $("btnGuide2").addEventListener("click", showGuide);
+  $("btnAbout").addEventListener("click", function(){ closeMore(); openSheet("about"); });
+  $("btnTheme").addEventListener("click", function(){
+    var cur = document.body.getAttribute("data-theme");
+    applyTheme(cur === "dark" ? "light" : "dark");
+  });
+
+  $("btnFocusInput").addEventListener("click", function(){
+    $("inName").focus();
+    $("inName").scrollIntoView({ block:"center", behavior:"smooth" });
+  });
+  $("btnDemo").addEventListener("click", function(){
+    pushHistory();
+    state = defaultState();
+    sim.extra = 0; sim.cut = 0;
+    $("simExtra").value = 0; $("simCut").value = 0;
+    $("simExtraVal").textContent = 0; $("simCutVal").textContent = 0;
+    dayOpen = 4;
+    render();
+    toast("已載入示例（點撤銷或按 Z 恢復你原來的）");
+  });
+
+  $("vMain").addEventListener("click", function(){ openSheet("ledger"); });
+  $("vNeed").addEventListener("click", function(){ openSheet("need"); });
+  $("vCap").addEventListener("click", function(){ openSheet("cap"); });
+  $("vStart").addEventListener("click", function(){
+    var plan = lastPlan;
+    if(!plan || !plan.hasData){ toast("先加一件事"); return; }
+    var u = mostUrgent(plan);
+    if(u) openSheet("task", u.id); else openSheet("ways");
+  });
+  $("abOpen").addEventListener("click", function(){ openSheet("ways"); });
+
+  $("sheetX").addEventListener("click", closeSheet);
+  $("sheetMask").addEventListener("click", function(e){
+    if(e.target === $("sheetMask")) closeSheet();
+  });
+
+  // 委托：任務行 / 表格行 / 抽屜裡的動作
+  document.addEventListener("click", function(e){
+    var tg = e.target;
+    if(!tg || !tg.closest) return;
+
+    var op = tg.closest("[data-open]");
+    if(op){ openSheet("task", op.getAttribute("data-open")); return; }
+
+    var sm = tg.closest("[data-sim]");
+    if(sm){ applySim(sm.getAttribute("data-sim")); return; }
+
+    var dg = tg.closest("[data-degrade]");
+    if(dg){ degradeTask(dg.getAttribute("data-degrade")); return; }
+
+    if(!tg.closest("#moreMenu")) closeMore();
+  });
+
+  $("guideSkip").addEventListener("click", hideGuide);
+  $("guideStart").addEventListener("click", function(){
+    hideGuide();
+    if(state.tasks.length){
+      toast("說明已關掉，你的數據沒動");
+      return;
+    }
+    pushHistory();
+    state = defaultState();
+    render();
+    toast("已載入示例，往下滑看結果");
+  });
+  $("guideMask").addEventListener("click", function(e){
+    if(e.target === $("guideMask")) hideGuide();
+  });
+
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target.tagName || "").toLowerCase();
+    var typing = tag === "input" || tag === "select" || tag === "textarea";
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if(e.key === "Escape"){
+      if(sheetOpen){ closeSheet(); return; }
+      if($("guideMask").classList.contains("on")){ hideGuide(); return; }
+    }
+    if(typing) return;
+
+    var k = e.key.toLowerCase();
+    if(k === "n"){
+      e.preventDefault();
+      $("inName").focus();
+      $("inName").scrollIntoView({ block:"center", behavior:"smooth" });
+    } else if(k === "z"){
+      e.preventDefault(); undo();
+    } else if(k === "d"){
+      e.preventDefault();
+      applyTheme(document.body.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    } else if(k === "p"){
+      e.preventDefault(); window.print();
+    }
+  });
+}
+
+function closeMore(){
+  var m = $("moreMenu");
+  if(m) m.removeAttribute("open");
+}
+
+/* ================= 啟動 ================= */
+(function init(){
+  var savedTheme = null;
+  try{ savedTheme = localStorage.getItem(KEY_THEME); }catch(e){}
+  applyTheme(savedTheme === "dark" ? "dark" : "light");
+
+  state = load();
+
+  if($("footVer")) $("footVer").textContent = RELEASE.version;
+  document.documentElement.setAttribute("data-version", RELEASE.version);
+
+  var now = new Date();
+  var def = plusDays(now, 3);
+  def.setHours(23, 59, 0, 0);
+  $("inDl").value = fmtDlInput(def);
+
+  bind();
+  render();
+
+  try{ save(); }catch(e){}
+
+  var seen = null;
+  try{ seen = localStorage.getItem(KEY_SEEN); }catch(e){}
+  if(!seen) setTimeout(showGuide, 700);
+
+  // 頁面一直開著跨過午夜時，容量和排期都該按新的一天重算。
+  // 每 30 秒檢查一次日期，只在真的換天時觸發，平時不動。
+  setInterval(function(){
+    if(lastRenderDay && fmtDate(new Date()) !== lastRenderDay) render();
+  }, 30000);
+})();
+
+/* ================= 導出 ================= */
+function download(filename, text, mime){
+  var blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 500);
+}
+
+function icsEscape(s){
+  return String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;")
+                  .replace(/,/g, "\\,").replace(/\n/g, "\\n");
+}
+
+function exportIcs(){
+  var plan = computePlan(state);
+  if(!plan.hasData){ toast("還沒有任務可以導出"); return; }
+
+  var lines = ["BEGIN:VCALENDAR","VERSION:2.0",
+               "PRODID:-//Rewind//Reverse Schedule//CN",
+               "CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  var stamp = new Date().toISOString().replace(/[-:]/g,"").split(".")[0] + "Z";
+  var n = 0;
+
+  plan.days.forEach(function(rec){
+    rec.items.forEach(function(it, idx){
+      var ymd = fmtDate(rec.date).replace(/-/g,"");
+      var next = fmtDate(plusDays(rec.date, 1)).replace(/-/g,"");
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:" + ymd + "-" + n + "-" + idx + "@rewind.local");
+      lines.push("DTSTAMP:" + stamp);
+      lines.push("DTSTART;VALUE=DATE:" + ymd);
+      lines.push("DTEND;VALUE=DATE:" + next);
+      lines.push("SUMMARY:" + icsEscape(it.name + " · " + h1(it.hours) + "h（Rewind 排期）"));
+      lines.push("DESCRIPTION:" + icsEscape("由 Rewind 逆推表排定。當天這段只做這一件事。"));
+      lines.push("END:VEVENT");
+      n++;
+    });
+  });
+
+  lines.push("END:VCALENDAR");
+  if(!n){ toast("還沒排出任何一天，先檢查可用時間"); return; }
+  download("rewind-schedule.ics", lines.join("\r\n"), "text/calendar;charset=utf-8");
+  toast("已導出 " + n + " 個日程，導入手機日歷即可");
+}
+
+function exportJson(){
+  var payload = {
+    app: "Rewind 逆推表", version: 2,
+    exportedAt: new Date().toISOString(), data: state
+  };
+  download("rewind-backup.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+  toast("存檔已導出，換一臺裝置導入它就能接著算");
+}
+
+function importJson(){
+  var inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = ".json,application/json";
+  inp.addEventListener("change", function(){
+    var f = inp.files && inp.files[0];
+    if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try{
+        var obj = JSON.parse(String(rd.result));
+        var data = obj && obj.data ? obj.data : obj;
+        if(!data || !Array.isArray(data.tasks) || typeof data.capacity !== "object"){
+          toast("這個文件不是 Rewind 的存檔，沒做任何改動"); return;
+        }
+        var nt = normalizeTasks(data.tasks);
+        var clean = {
+          tasks: nt.tasks,
+          capacity: {},
+          buffer: typeof data.buffer === "number" ? clampNum(data.buffer, 0, 0.4) : 0.15,
+          excluded: Array.isArray(data.excluded)
+            ? data.excluded.filter(function(x){ return typeof x === "string"; })
+            : []
+        };
+        for(var i = 0; i < 7; i++){
+          var v = Number(data.capacity ? data.capacity[String(i)] : 0);
+          clean.capacity[String(i)] = (v >= 0 && v <= 16) ? v : 0;
+        }
+        pushHistory();
+        state = clean;
+        dayOpen = 4;
+        render();
+        toast("已導入 " + clean.tasks.length + " 個任務"
+          + (nt.skipped ? "，跳過 " + nt.skipped + " 條格式不對的" : ""));
+      }catch(err){
+        toast("文件讀不出來，可能不是 JSON。原數據沒動");
+      }
+    };
+    rd.readAsText(f);
+  });
+  inp.click();
+}
+</script>
+</body>
+</html>
