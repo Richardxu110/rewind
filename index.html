@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Rewind 逆推表：把每一個截止日期倒推成今天該做完的那一小段。純前端，無需注冊，可導出日歷與存檔。">
+<meta name="description" content="Rewind 逆推表：把每一個截止日期倒推成今天該做完的那一小段。純前端，無需註冊，可導出日曆與存檔。">
 <title>Rewind 逆推表 · 把截止日期倒過來算</title>
 <style>
 :root{
@@ -941,9 +941,9 @@ input[type=range]::-webkit-slider-thumb{
             <button id="btnAbout">交付與自檢</button>
           </div>
         </details>
-        <button class="btn primary sm" id="btnIcs" title="導出 .ics，導入手機日歷">
+        <button class="btn primary sm" id="btnIcs" title="導出 .ics，導入手機日曆">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
-          導出日歷
+          導出日曆
         </button>
       </div>
     </div>
@@ -980,7 +980,7 @@ input[type=range]::-webkit-slider-thumb{
       <div class="hero-meta">
         <span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-          無需注冊
+          無需註冊
         </span>
         <span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
@@ -1254,7 +1254,7 @@ input[type=range]::-webkit-slider-thumb{
 <div class="guide-mask" id="guideMask">
   <div class="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
     <h3 id="guideTitle">三步，就知道來不來得及</h3>
-    <p class="sub">不用注冊。填完立刻看到結論。</p>
+    <p class="sub">不用註冊。填完立刻看到結論。</p>
 
     <div class="gstep">
       <div class="gstep-n">1</div>
@@ -1312,7 +1312,7 @@ var lastPlan = null;
 var RELEASE = {
   version: "v1.0.0",
   date: "2026-12-01",
-  url: "https://95zusx.gicp.fun/",
+  url: "https://richardxu110.github.io/rewind/",
   releaseId: "",
   zipName: "02_源碼_Rewind逆推表_v1.0.0.zip"
 };
@@ -2310,11 +2310,11 @@ function taskSheet(plan, id){
 
 /* ================= 交付與自檢 ================= */
 var SIX_TESTS = [
-  { n:"首次使用", d:"打開就是示例數據，首屏直接給結論；沒有注冊牆、沒有教學彈窗。", e:"證據：首屏 + 更多 › 使用說明" },
+  { n:"首次使用", d:"打開就是示例數據，首屏直接給結論；沒有註冊牆、沒有教學彈窗。", e:"證據：首屏 + 更多 › 使用說明" },
   { n:"正常輸入", d:"三件事（2h / 8h / 4h）→ 結論帶給出時間賬戶、三條色帶、最晚開工日。", e:"證據：結論帶 · 時間軸 · 最晚開工表" },
   { n:"更換輸入", d:"改任意一格（工時、截止、每日容量），全表即時重算，其他數字跟著動。", e:"證據：左側任務卡改一格試試" },
   { n:"錯誤恢復", d:"工時填 0、負數或清空 → 當場攔下、輸入框標紅、保留原值，還能一步步撤銷。", e:"證據：把任一工時改成 0" },
-  { n:"保存 / 下載 / 重用輸出", d:"自動存本機；導出 .ics 進手機日歷；導出 JSON 存檔，換設備導入後接著算。", e:"證據：更多 › 導出存檔 / 導入存檔" },
+  { n:"保存 / 下載 / 重用輸出", d:"自動存本機；導出 .ics 進手機日曆；導出 JSON 存檔，換設備導入後接著算。", e:"證據：更多 › 導出存檔 / 導入存檔" },
   { n:"另一裝置獨立使用", d:"同一個 HTML 文件拷到另一臺電腦雙擊即開，導入存檔續算；全程零網絡請求。", e:"證據：本頁不發起任何外部請求" }
 ];
 
@@ -2907,7 +2907,7 @@ function exportIcs(){
   lines.push("END:VCALENDAR");
   if(!n){ toast("還沒排出任何一天，先檢查可用時間"); return; }
   download("rewind-schedule.ics", lines.join("\r\n"), "text/calendar;charset=utf-8");
-  toast("已導出 " + n + " 個日程，導入手機日歷即可");
+  toast("已導出 " + n + " 個日程，導入手機日曆即可");
 }
 
 function exportJson(){
